@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -49,6 +50,9 @@ func TestStdRestAndCliInterfaces(t *testing.T) {
 	lmscriptBin := findLmscriptBin(t)
 	tmp := t.TempDir()
 	hostBin := filepath.Join(tmp, "lmgcp")
+	if runtime.GOOS == "windows" {
+		hostBin += ".exe"
+	}
 	if out, err := exec.Command("go", "build", "-o", hostBin, "../../cmd/lmgcp").CombinedOutput(); err != nil {
 		t.Fatalf("go build lmgcp failed: %v\n%s", err, out)
 	}
@@ -58,7 +62,7 @@ func TestStdRestAndCliInterfaces(t *testing.T) {
 	}
 
 	lms := `
-s = load_schema(schema="` + schemaPath + `");
+s = load_schema(schema="` + filepath.ToSlash(schemaPath) + `");
 p = _lmcode_ s;
   @"/buckets/:name/:key"
   fn get_obj(x: RestExchange) -> void implements RestGet {
@@ -88,7 +92,7 @@ p = _lmcode_ s;
   lmcode_return_put("cli_out", cli_out);
   lmcode_return_put("get_out", get_out);
 end _lmcode_
-r = run_lmcode(p, {command: ["` + hostBin + `", "--lmcode", "$DSLFILE"]});
+r = run_lmcode(p, {command: ["` + filepath.ToSlash(hostBin) + `", "--lmcode", "$DSLFILE"]});
 assert(r.ok, "expected lmgcp std rest/cli run to succeed");
 assert(r.result.cli_out == "gcp-cli:json:ready", "unexpected cli_out: " + r.result.cli_out);
 assert(r.result.get_out == "json:gcp-rest-ok", "unexpected get_out: " + r.result.get_out);
