@@ -114,7 +114,7 @@
     },
     "hostkit/fakeadapter/fake_test.go": {
       "upstream_sha256": "2dd5fa0b48a65bcb1f64ef0d64cda6a198cb0f7bb0faa3323d509689b1d48094",
-      "sha256": "2dd5fa0b48a65bcb1f64ef0d64cda6a198cb0f7bb0faa3323d509689b1d48094"
+      "sha256": "648ced2a8fc467c0100c158afaeebed1d5e7b2faa2fd327bacb99e8a726f0180"
     },
     "hostkit/fakeadapter/fake.go": {
       "upstream_sha256": "562140da25e9296a21c091d504e06e8c3d247ee461cee1b2c1f462bebba02b12",

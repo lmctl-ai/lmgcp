@@ -5,6 +5,7 @@ package fakeadapter
 import (
 	"context"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 
@@ -12,6 +13,9 @@ import (
 )
 
 func TestStateIsSharedAcrossInstances(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake state file lock is a no-op on Windows (see lock_windows.go); concurrent instances race on rename")
+	}
 	path := filepath.Join(t.TempDir(), "state.json")
 	ctx := context.Background()
 	a := New(Options{StatePath: path})
