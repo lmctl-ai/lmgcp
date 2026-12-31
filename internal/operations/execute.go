@@ -89,6 +89,7 @@ type session struct {
 	origin     string
 	token      auth.TokenProvider
 	redactions map[string]fieldRule
+	sensitive  sensitiveValues
 }
 
 type executor struct {
@@ -160,6 +161,7 @@ func (e executor) execute(ctx context.Context, live, allow, dry bool, service, n
 		return Result{Error: problem}
 	}
 	client.redactions = svc.Redactions
+	client.sensitive = make(sensitiveValues)
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(opts.TimeoutSeconds)*time.Second)
 	defer cancel()
 	var out Result
@@ -169,7 +171,7 @@ func (e executor) execute(ctx context.Context, live, allow, dry bool, service, n
 		var reqID string
 		out, reqID, _ = e.send(ctx, client, op, r, read, read || id != "")
 		if out.OK && op.LongRunning {
-			out = operationResult(service, out, reqID)
+			out = operationResult(service, out, reqID, client.sensitive)
 			if !read && out.Error != nil && out.Error.Code == "invalid_operation_response" {
 				markUncertain(out.Error)
 			}
@@ -268,13 +270,25 @@ func (e executor) send(ctx context.Context, s *session, op operation, r *request
 }
 
 func (s *session) sendOnce(ctx context.Context, op operation, r *request, read bool) (Result, string, int) {
+	mask := masker{graph: s.redactions, known: s.sensitive}
 	var body io.Reader
 	if r.body != nil {
 		b, err := json.Marshal(r.body)
 		if err != nil {
 			return reject("invalid_params", "cannot encode request body"), "", 0
 		}
+		var requestData any
+		if json.Unmarshal(b, &requestData) == nil {
+			mask.walk(requestData, s.redactions[op.Body], "", 0, true)
+		}
 		body = bytes.NewReader(b)
+	}
+	for field, values := range r.query {
+		if secretField(field) {
+			for _, value := range values {
+				s.sensitive.collect(value)
+			}
+		}
 	}
 	address := s.origin + r.path
 	if q := r.query.Encode(); q != "" {
@@ -292,7 +306,9 @@ func (s *session) sendOnce(ctx context.Context, op operation, r *request, read b
 	if s.token != nil {
 		token, err := s.token.Token(ctx)
 		if err != nil || token == nil || token.Value == "" {
-			return Result{Error: credentialFailure("authentication_failed", "could not get a Google access token", err)}, "", 0
+			problem := credentialFailure("authentication_failed", "could not get a Google access token", err)
+			problem.Message = s.sensitive.withhold(problem.Message)
+			return Result{Error: problem}, "", 0
 		}
 		secret = token.Value
 		req.Header.Set("Authorization", "Bearer "+secret)
@@ -313,8 +329,12 @@ func (s *session) sendOnce(ctx context.Context, op operation, r *request, read b
 		var wire struct{ Error googleError }
 		if len(b) <= responseLimit {
 			_ = json.Unmarshal(b, &wire)
+			var details any
+			if json.Unmarshal(b, &details) == nil {
+				mask.walk(details, fieldRule{}, "", 0, true)
+			}
 		}
-		out := googleFailure(resp.StatusCode, wire.Error, id, secret)
+		out := googleFailure(resp.StatusCode, wire.Error, id, secret, s.sensitive)
 		if !read && (resp.StatusCode == 408 || resp.StatusCode >= 500) && out.Error.Code != "out_of_capacity" {
 			markUncertain(out.Error)
 		}
@@ -352,7 +372,12 @@ func (s *session) sendOnce(ctx context.Context, op operation, r *request, read b
 			}
 		}
 	}
-	out.Data = scrub(data, secret, s.redactions, s.redactions[op.Response], "")
+	mask.response, mask.secret = true, secret
+	mask.walk(data, s.redactions[op.Response], "", 0, true)
+	if m, ok := data.(map[string]any); len(s.sensitive) != 0 && ok && (m["error"] != nil || m["httpErrorMessage"] != nil || m["statusMessage"] != nil) {
+		mask.messages = s.sensitive.replacer()
+	}
+	out.Data = mask.walk(data, s.redactions[op.Response], "", 0, false)
 	return out, id, len(b)
 }
 

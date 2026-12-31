@@ -20,7 +20,7 @@ const InputLimit = 2 << 20
 var (
 	placeholder   = regexp.MustCompile(`\{(\+?)([A-Za-z0-9_]+)\}`)
 	segment       = regexp.MustCompile(`^[A-Za-z0-9_.~@+-]+$`)
-	domainProject = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*:[a-z0-9][a-z0-9-]*$`)
+	domainProject = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+:[a-z0-9][a-z0-9-]*$`)
 	logID         = regexp.MustCompile(`^[A-Za-z0-9_.~@+-]+(?:%2[Ff][A-Za-z0-9_.~@+-]+)*$`)
 	patterns      sync.Map // discovery pattern → *regexp.Regexp (typed nil for unsupported syntax)
 	requestID     = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -136,11 +136,16 @@ func bind(op operation, raw, project string) (*request, error) {
 				}
 				continue
 			}
-			project := match[2] == "project" || (i > 0 && parts[i-1] == "projects" && i+1 < len(parts))
-			if p == "." || p == ".." || (!segment.MatchString(p) && !(project && domainProject.MatchString(p))) {
+			project := match[2] == "project" || (i == 1 && parts[0] == "projects")
+			scoped := project && domainProject.MatchString(p)
+			if p == "." || p == ".." || (!segment.MatchString(p) && !scoped) {
 				valid = false
 			}
 			parts[i] = url.PathEscape(p)
+			if scoped && match[1] == "+" {
+				// The colon belongs to the identifier, not a Google REST action suffix.
+				parts[i] = strings.ReplaceAll(parts[i], ":", "%3A")
+			}
 		}
 		return strings.Join(parts, "/")
 	})

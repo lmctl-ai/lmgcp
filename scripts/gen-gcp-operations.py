@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Project the pinned Google discovery documents into the embedded JSON catalog."""
 import argparse
+import difflib
 import gzip
 import json
 from pathlib import Path
@@ -26,7 +27,8 @@ SECRET_FIELD = re.compile(
     r"(?:^|\b)(?:secret|password|passwd|privatekey|privatekeydata|passworddata|apikey|authkey|servicekey|"
     r"routingkey|accesskey|accesstoken|refreshtoken|authtoken|idtoken|oauthtoken|securitytoken|"
     r"initialaccesstoken|bearertoken|clientsecret|oauth2clientsecret|sharedsecret|secretvalue|"
-    r"verificationcode|signedjwt|signedblob|token|cak|ckn)$"
+    r"verificationcode|signedjwt|signedblob|credential|credentials|secretaccesskey|presharedkey|"
+    r"authorization|signature|token|pagetoken|nextpagetoken|cak|ckn)$"
 )
 # Match descriptions that identify the value itself as a credential, not references to
 # keys, hashes, page cursors, labels describing policy, or arbitrary mentions in prose.
@@ -38,28 +40,42 @@ SECRET_DESCRIPTION = re.compile(
 )
 
 
-def redaction_graph(schemas):
-    def node(schema, owner="", path=()):
+def redaction_graph(schemas, inventory):
+    def node(schema, owner="", path=(), metadata=False):
+        # Follow the shape of metadata containers, not a list of their type names.
+        # In particular, VM metadata can be items[] with key/value fields or an items map.
+        metadata = metadata or owner.lower().endswith("metadata")
+        additional = schema.get("additionalProperties")
+        if isinstance(additional, dict) and "$ref" not in additional and metadata:
+            inventory.add((owner, ".".join(path) or "*", "metadata map"))
+            return {"each": {"withhold": True}}
         if "$ref" in schema:
             return {"ref": schema["$ref"]}
         out = {}
         for field, prop in schema.get("properties", {}).items():
             normalized = re.sub(r"[_-]", "", field.lower())
-            metadata_value = owner == "Metadata" and (*path, field) == ("items", "*", "value")
-            if field not in {"pageToken", "nextPageToken"} and (
-                metadata_value or field in WITHHOLD.get(owner, ()) or SECRET_FIELD.fullmatch(normalized)
-                or (prop.get("type") == "string" and SECRET_DESCRIPTION.search(prop.get("description", "")))
-            ):
+            trail = (*path, field)
+            desc = prop.get("description", "")
+            metadata_field = "metadata" in normalized or normalized == "annotations"
+            if metadata and field == "value" and "key" in schema["properties"]:
+                inventory.add((owner, ".".join(trail), "metadata entry value"))
                 child = {"withhold": True}
-            elif (owner, field) in {("HttpCheck", "headers"), ("NotificationChannel", "labels")}:
+            elif (field in WITHHOLD.get(owner, ()) or SECRET_FIELD.fullmatch(normalized)
+                  or (prop.get("type") == "string" and SECRET_DESCRIPTION.search(desc))):
+                if field not in {"pageToken", "nextPageToken"}:
+                    inventory.add((owner, ".".join(trail), "sensitive value"))
+                child = {"withhold": True}
+            elif "additionalProperties" in prop and (normalized.endswith(("label", "labels")) or normalized == "headers"
+                                                      or re.search(r"\b(?:arbitrary|unstructured|free.form)\b.*\bmetadata\b", desc, re.I | re.S)):
+                inventory.add((owner, ".".join(trail), "metadata or headers map"))
                 child = {"each": {"withhold": True}}
             else:
-                child = node(prop, owner, (*path, field))
+                child = node(prop, owner, trail, metadata or metadata_field)
             if child:
                 out.setdefault("fields", {})[field] = child
         for key in ("items", "additionalProperties"):
             if isinstance(schema.get(key), dict):
-                child = node(schema[key], owner, (*path, "*"))
+                child = node(schema[key], owner, (*path, "*"), metadata)
                 if child:
                     out["each"] = child
         return out
@@ -81,7 +97,7 @@ def redaction_graph(schemas):
         active = found
 
 
-def project(service, doc):
+def project(service, doc, inventory):
     schemas = doc["schemas"]
 
     def operations(resource):
@@ -121,22 +137,37 @@ def project(service, doc):
         out[name] = spec
     assert out, service
     return {"origin": doc["rootUrl"].rstrip("/"), "version": doc["version"],
-            "revision": doc["revision"], "operations": out, "redactions": redaction_graph(schemas)}
+            "revision": doc["revision"], "operations": out, "redactions": redaction_graph(schemas, inventory)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--print-redaction-inventory", action="store_true")
     args = parser.parse_args()
     pin = json.loads(subprocess.check_output(["go", "list", "-m", "-json", "google.golang.org/api"], cwd=ROOT))
     module = Path(pin["Dir"])
-    services = {s: project(s, json.loads((module / s / v / (s + "-api.json")).read_bytes())) for s, v in SERVICES.items()}
+    services = {}
+    inventory = []
+    for service, version in SERVICES.items():
+        fields = set()
+        doc = json.loads((module / service / version / (service + "-api.json")).read_bytes())
+        services[service] = project(service, doc, fields)
+        inventory.extend(f"{service}.{name}.{path}\t{policy}\n" for name, path, policy in fields)
+    inventory.sort()
+    if args.print_redaction_inventory:
+        print("".join(inventory), end="")
+        return
     raw = json.dumps({"sdk": pin["Version"], "services": services}, sort_keys=True, separators=(",", ":")).encode()
     generated = gzip.compress(raw, compresslevel=9, mtime=0)
     # Python 3.11/3.12 delegates mtime=0 to zlib and can emit a platform-specific OS byte.
     generated = generated[:9] + b"\xff" + generated[10:]
     target = ROOT / "internal/operations/catalog.json.gz"
     if args.check:
+        reviewed = (ROOT / "tests/gcp-redaction-inventory.txt").read_text().splitlines(keepends=True)
+        if reviewed != inventory:
+            print("".join(difflib.unified_diff(reviewed, inventory, fromfile="reviewed", tofile="discovery")), end="")
+            raise SystemExit("Review added/removed Google metadata and credential fields before updating the inventory")
         if not target.exists() or gzip.decompress(target.read_bytes()) != raw:
             raise SystemExit("GCP discovery catalog is stale; run python3 scripts/gen-gcp-operations.py")
     else:

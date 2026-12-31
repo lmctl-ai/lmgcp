@@ -43,7 +43,7 @@ func first(values ...string) string {
 	return ""
 }
 
-func googleFailure(status int, e googleError, id, secret string) Result {
+func googleFailure(status int, e googleError, id, secret string, known sensitiveValues) Result {
 	reason, message := "", e.Message
 	for _, detail := range e.Details {
 		reason = first(reason, detail.Reason)
@@ -69,7 +69,7 @@ func googleFailure(status int, e googleError, id, secret string) Result {
 	case status == 408 || status == 504:
 		code = "timeout"
 	}
-	return Result{Error: &failure{Code: code, Status: status, ProviderCode: redact(reason, secret), RequestID: id, Message: redact(message, secret)}}
+	return Result{Error: &failure{Code: code, Status: status, ProviderCode: redact(reason, secret), RequestID: id, Message: redact(known.withhold(message), secret)}}
 }
 
 var oauthReason = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,128}$`)
@@ -93,7 +93,7 @@ func credentialFailure(code, message string, err error) *failure {
 	if json.Unmarshal(a.Body, &oauth) != nil {
 		var wire struct{ Error googleError }
 		if json.Unmarshal(a.Body, &wire) == nil {
-			google := googleFailure(out.Status, wire.Error, out.RequestID, "").Error
+			google := googleFailure(out.Status, wire.Error, out.RequestID, "", nil).Error
 			oauth.Error, oauth.Description = google.ProviderCode, google.Message
 		} else if form, err := url.ParseQuery(string(a.Body)); err == nil {
 			oauth.Error, oauth.Description = form.Get("error"), form.Get("error_description")
@@ -133,70 +133,6 @@ func redact(text, secret string) string {
 		text = strings.ReplaceAll(text, secret, "[REDACTED]")
 	}
 	return safety.RedactSecrets(text)
-}
-
-type fieldRule struct {
-	Ref      string               `json:"ref"`
-	Withhold bool                 `json:"withhold"`
-	Fields   map[string]fieldRule `json:"fields"`
-	Each     *fieldRule           `json:"each"`
-}
-
-func scrub(v any, secret string, graph map[string]fieldRule, rule fieldRule, field string) any {
-	if rule.Ref != "" {
-		rule = graph[rule.Ref]
-	}
-	if v != nil && (rule.Withhold || secretField(field)) {
-		return "[WITHHELD: " + field + "]"
-	}
-	var each fieldRule
-	if rule.Each != nil {
-		each = *rule.Each
-	}
-	switch item := v.(type) {
-	case string:
-		// Cursors are protocol data, not prose: preserve the bytes used for the next request.
-		if field == "nextPageToken" || field == "pageToken" {
-			if secret != "" && strings.Contains(item, secret) {
-				return "[WITHHELD: " + field + "]"
-			}
-			return item
-		}
-		return redact(item, secret)
-	case []any:
-		for i := range item {
-			item[i] = scrub(item[i], secret, graph, each, field)
-		}
-	case map[string]any:
-		out := make(map[string]any, len(item))
-		for k, child := range item {
-			childRule, ok := rule.Fields[k]
-			if !ok {
-				childRule = each
-			}
-			if field == "headers" { // also protect headers inside schema-less log payloads
-				childRule.Withhold = true
-			}
-			name := redact(k, secret)
-			out[name] = scrub(child, secret, graph, childRule, name)
-		}
-		return out
-	}
-	return v
-}
-
-var fieldSeparators = strings.NewReplacer("_", "", "-", "")
-
-func secretField(field string) bool {
-	name := fieldSeparators.Replace(strings.ToLower(field))
-	switch name {
-	case "accesstoken", "refreshtoken", "idtoken", "oauthtoken", "securitytoken", "token", "authorization",
-		"password", "passworddata", "passwd", "privatekey", "privatekeyid", "privatekeydata", "clientsecret",
-		"secretvalue", "sharedsecret", "oauth2clientsecret", "apikey", "verificationcode", "initialaccesstoken",
-		"authtoken", "servicekey", "routingkey", "cak", "ckn":
-		return true
-	}
-	return false
 }
 
 func (e executor) pages(ctx context.Context, s *session, op operation, r *request) Result {
@@ -285,7 +221,7 @@ func number(v any) int {
 
 func text(v any) string { s, _ := v.(string); return s }
 
-func operationResult(service string, out Result, id string) Result {
+func operationResult(service string, out Result, id string, known sensitiveValues) Result {
 	m, ok := out.Data.(map[string]any)
 	if !ok || text(m["name"]) == "" {
 		return reject("invalid_operation_response", "Google did not return an operation name")
@@ -303,8 +239,8 @@ func operationResult(service string, out Result, id string) Result {
 	var e googleError
 	b, _ := json.Marshal(rawErr)
 	_ = json.Unmarshal(b, &e)
-	e.Message = first(e.Message, text(m["httpErrorMessage"]))
-	failure := googleFailure(status, e, id, "")
+	e.Message = first(e.Message, text(m["httpErrorMessage"]), text(m["statusMessage"]))
+	failure := googleFailure(status, e, id, "", known)
 	failure.Data, failure.Operation = out.Data, out.Operation
 	return failure
 }
@@ -391,7 +327,7 @@ func (e executor) wait(ctx context.Context, s *session, service string, svc serv
 		}
 		next, id, _ := e.send(ctx, s, op, r, true, true)
 		if next.OK {
-			next = operationResult(service, next, id)
+			next = operationResult(service, next, id, s.sensitive)
 			if next.Operation != out.Operation {
 				next = reject("invalid_operation_response", "Google returned a different operation while polling")
 			}
