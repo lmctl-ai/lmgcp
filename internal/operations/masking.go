@@ -5,9 +5,8 @@ package operations
 import (
 	"bytes"
 	"encoding/json"
-	"maps"
-	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 type fieldRule struct {
@@ -27,7 +26,7 @@ func secretField(field string) bool {
 		"password", "passworddata", "passwd", "privatekey", "privatekeyid", "privatekeydata", "clientsecret",
 		"secretvalue", "sharedsecret", "oauth2clientsecret", "apikey", "verificationcode", "initialaccesstoken",
 		"authtoken", "servicekey", "routingkey", "cak", "ckn", "pagetoken", "nextpagetoken",
-		"credential", "credentials", "secretaccesskey", "presharedkey":
+		"credential", "credentials", "secretaccesskey", "presharedkey", "rawkey", "rsaencryptedkey":
 		return true
 	}
 	return false
@@ -40,7 +39,7 @@ type sensitiveValues map[string]struct{}
 func (s sensitiveValues) collect(v any) {
 	switch item := v.(type) {
 	case string:
-		if item != "" {
+		if echoPrefix(item) != "" {
 			s[item] = struct{}{}
 		}
 	case []any:
@@ -58,14 +57,36 @@ func (s sensitiveValues) withhold(message string) string {
 	if len(s) == 0 || message == "" {
 		return message
 	}
-	return s.replacer().Replace(message)
+	return s.matcher().replace(message)
 }
 
-func (s sensitiveValues) replacer() *strings.Replacer {
-	values := make([]string, 0, len(s))
-	for value := range maps.Keys(s) {
+// Index only the first eight characters, so even a very long secret can be
+// matched against a truncated echo without allocating all of its prefixes.
+const minEchoLength = 8
+
+type echoMatcher map[string][]string
+
+func echoPrefix(s string) string {
+	end := 0
+	for range minEchoLength {
+		if end == len(s) {
+			return ""
+		}
+		_, size := utf8.DecodeRuneInString(s[end:])
+		end += size
+	}
+	return s[:end]
+}
+
+func (s sensitiveValues) matcher() echoMatcher {
+	out := make(echoMatcher, len(s))
+	add := func(value string) {
+		prefix := echoPrefix(value)
+		out[prefix] = append(out[prefix], value[len(prefix):])
+	}
+	for value := range s {
 		// Google can quote a value verbatim or repeat the JSON-encoded request.
-		values = append(values, value)
+		add(value)
 		var plain bytes.Buffer
 		enc := json.NewEncoder(&plain)
 		enc.SetEscapeHTML(false)
@@ -73,21 +94,66 @@ func (s sensitiveValues) replacer() *strings.Replacer {
 		quoted, _ := json.Marshal(value)
 		for _, escaped := range []string{strings.TrimSuffix(plain.String(), "\n"), string(quoted)} {
 			if v := escaped[1 : len(escaped)-1]; v != value {
-				values = append(values, v)
+				add(v)
 			}
 		}
 	}
-	slices.SortFunc(values, func(a, b string) int {
-		if len(a) != len(b) {
-			return len(b) - len(a) // do not replace a prefix and expose the rest
-		}
-		return strings.Compare(a, b)
-	})
-	var pairs []string
-	for _, value := range slices.Compact(values) {
-		pairs = append(pairs, value, "[WITHHELD]")
+	return out
+}
+
+func (m echoMatcher) replace(message string) string { return m.replaceExcept(message, nil) }
+
+func (m echoMatcher) replaceExcept(message string, public []string) string {
+	if len(m) == 0 {
+		return message
 	}
-	return strings.NewReplacer(pairs...)
+	var result strings.Builder
+	for offset := 0; offset < len(message); {
+		keep := 0
+		for _, value := range public {
+			if strings.HasPrefix(message[offset:], value) && publicBoundary(message[offset+len(value):]) {
+				keep = max(keep, len(value))
+			}
+		}
+		if keep > 0 {
+			result.WriteString(message[offset : offset+keep])
+			offset += keep
+			continue
+		}
+		p := echoPrefix(message[offset:])
+		if p == "" {
+			result.WriteString(message[offset:])
+			break
+		}
+		longest := 0
+		after := offset + len(p)
+		for _, rest := range m[p] {
+			n := 0
+			for n < len(rest) && after+n < len(message) && rest[n] == message[after+n] {
+				n++
+			}
+			// Full echoes can be embedded anywhere. A partial echo must end
+			// at a truncation marker or at a token boundary, not mid-word.
+			end := after + n
+			if n == len(rest) || end == len(message) || strings.ContainsRune(" ….'\"`\t\r\n,:;)]}", rune(message[end])) || strings.HasPrefix(message[end:], "…") {
+				longest = max(longest, len(p)+n)
+			}
+		}
+		if longest != 0 {
+			result.WriteString("[WITHHELD]")
+			offset += longest
+		} else {
+			_, size := utf8.DecodeRuneInString(message[offset:])
+			result.WriteString(message[offset : offset+size])
+			offset += size
+		}
+	}
+	return result.String()
+}
+
+func publicBoundary(rest string) bool {
+	return rest == "" || strings.ContainsRune(" \t\r\n'\"`),;]}", rune(rest[0])) ||
+		(rest[0] == '.' && (len(rest) == 1 || strings.ContainsRune(" \t\r\n", rune(rest[1]))))
 }
 
 type masker struct {
@@ -95,7 +161,8 @@ type masker struct {
 	known    sensitiveValues
 	secret   string
 	response bool
-	messages *strings.Replacer
+	messages echoMatcher
+	public   []string
 }
 
 func (m masker) walk(v any, rule fieldRule, field string, depth int, collectOnly bool) any {
@@ -126,7 +193,7 @@ func (m masker) walk(v any, rule fieldRule, field string, depth int, collectOnly
 		switch fieldName(field) {
 		case "message", "statusmessage", "httperrormessage", "errordescription":
 			if m.messages != nil {
-				item = m.messages.Replace(item)
+				item = m.messages.replaceExcept(item, m.public)
 			}
 		}
 		return redact(item, m.secret)
@@ -166,9 +233,14 @@ func (m masker) walk(v any, rule fieldRule, field string, depth int, collectOnly
 // shapes such as google.rpc.ErrorInfo and schema-less operation/log payloads.
 func inferredField(parent, key string, value any) fieldRule {
 	switch fieldName(parent) {
-	case "headers", "annotations", "labels", "userlabels", "metadatas":
+	case "headers", "annotations", "metadatas":
 		return fieldRule{Withhold: true}
+	case "md5authenticationkeys":
+		return fieldRule{Withhold: key == "key"}
 	case "metadata", "commoninstancemetadata", "instancemetadata":
+		if key == "fingerprint" || key == "kind" {
+			return fieldRule{}
+		}
 		if key == "items" {
 			if _, entries := value.([]any); entries {
 				return fieldRule{Each: &fieldRule{Fields: map[string]fieldRule{"value": {Withhold: true}}}}

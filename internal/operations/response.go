@@ -25,7 +25,8 @@ type googleError struct {
 	Status  string `json:"status"`
 	Message string `json:"message"`
 	Details []struct {
-		Reason string `json:"reason"`
+		Reason   string            `json:"reason"`
+		Metadata map[string]string `json:"metadata"`
 	} `json:"details"`
 	Errors []struct {
 		Reason  string `json:"reason"`
@@ -43,7 +44,7 @@ func first(values ...string) string {
 	return ""
 }
 
-func googleFailure(status int, e googleError, id, secret string, known sensitiveValues) Result {
+func googleFailure(status int, e googleError, id, secret string, known sensitiveValues, public []string) Result {
 	reason, message := "", e.Message
 	for _, detail := range e.Details {
 		reason = first(reason, detail.Reason)
@@ -69,7 +70,37 @@ func googleFailure(status int, e googleError, id, secret string, known sensitive
 	case status == 408 || status == 504:
 		code = "timeout"
 	}
-	return Result{Error: &failure{Code: code, Status: status, ProviderCode: redact(reason, secret), RequestID: id, Message: redact(known.withhold(message), secret)}}
+	return Result{Error: &failure{Code: code, Status: status, ProviderCode: redact(reason, secret), RequestID: id, Message: redact(e.maskMessage(message, known, public), secret)}}
+}
+
+var (
+	diagnosticID  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.:-]*$`)
+	serviceTitle  = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9 ._-]{1,99}$`)
+	activationURL = regexp.MustCompile(`^https://console\.(?:developers\.google\.com|cloud\.google\.com)/apis/(?:api|library)/[a-z0-9.-]+(?:/overview)?\?project=[a-zA-Z0-9.:-]+$`)
+)
+
+func (e googleError) maskMessage(message string, known sensitiveValues, public []string) string {
+	for _, detail := range e.Details {
+		if detail.Reason != "SERVICE_DISABLED" {
+			continue
+		}
+		for _, field := range []string{"service", "project", "zone", "consumer"} {
+			value := detail.Metadata[field]
+			if field == "consumer" {
+				value = strings.TrimPrefix(value, "projects/")
+			}
+			if diagnosticID.MatchString(value) && (field != "service" || strings.HasSuffix(value, ".googleapis.com")) {
+				public = append(public, value)
+			}
+		}
+		if title := detail.Metadata["serviceTitle"]; serviceTitle.MatchString(title) {
+			public = append(public, title)
+		}
+		if link := detail.Metadata["activationUrl"]; activationURL.MatchString(link) {
+			public = append(public, link)
+		}
+	}
+	return known.matcher().replaceExcept(message, public)
 }
 
 var oauthReason = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,128}$`)
@@ -93,7 +124,7 @@ func credentialFailure(code, message string, err error) *failure {
 	if json.Unmarshal(a.Body, &oauth) != nil {
 		var wire struct{ Error googleError }
 		if json.Unmarshal(a.Body, &wire) == nil {
-			google := googleFailure(out.Status, wire.Error, out.RequestID, "", nil).Error
+			google := googleFailure(out.Status, wire.Error, out.RequestID, "", nil, nil).Error
 			oauth.Error, oauth.Description = google.ProviderCode, google.Message
 		} else if form, err := url.ParseQuery(string(a.Body)); err == nil {
 			oauth.Error, oauth.Description = form.Get("error"), form.Get("error_description")
@@ -221,7 +252,7 @@ func number(v any) int {
 
 func text(v any) string { s, _ := v.(string); return s }
 
-func operationResult(service string, out Result, id string, known sensitiveValues) Result {
+func operationResult(service string, out Result, id string, known sensitiveValues, public []string) Result {
 	m, ok := out.Data.(map[string]any)
 	if !ok || text(m["name"]) == "" {
 		return reject("invalid_operation_response", "Google did not return an operation name")
@@ -240,7 +271,7 @@ func operationResult(service string, out Result, id string, known sensitiveValue
 	b, _ := json.Marshal(rawErr)
 	_ = json.Unmarshal(b, &e)
 	e.Message = first(e.Message, text(m["httpErrorMessage"]), text(m["statusMessage"]))
-	failure := googleFailure(status, e, id, "", known)
+	failure := googleFailure(status, e, id, "", known, public)
 	failure.Data, failure.Operation = out.Data, out.Operation
 	return failure
 }
@@ -327,7 +358,7 @@ func (e executor) wait(ctx context.Context, s *session, service string, svc serv
 		}
 		next, id, _ := e.send(ctx, s, op, r, true, true)
 		if next.OK {
-			next = operationResult(service, next, id, s.sensitive)
+			next = operationResult(service, next, id, s.sensitive, original.diagnosticNames())
 			if next.Operation != out.Operation {
 				next = reject("invalid_operation_response", "Google returned a different operation while polling")
 			}

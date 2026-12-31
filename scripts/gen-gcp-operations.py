@@ -22,13 +22,14 @@ SECRET_OPERATIONS = {
 WITHHOLD = {
     "SerialPortOutput": {"contents"}, "Screenshot": {"contents"}, "GuestAttributes": {"variableValue"},
     "GuestAttributesEntry": {"value"}, "InterconnectMacsecConfigPreSharedKey": {"cak", "ckn"},
+    "RouterMd5AuthenticationKey": {"key"},
 }
 SECRET_FIELD = re.compile(
     r"(?:^|\b)(?:secret|password|passwd|privatekey|privatekeydata|passworddata|apikey|authkey|servicekey|"
     r"routingkey|accesskey|accesstoken|refreshtoken|authtoken|idtoken|oauthtoken|securitytoken|"
     r"initialaccesstoken|bearertoken|clientsecret|oauth2clientsecret|sharedsecret|secretvalue|"
     r"verificationcode|signedjwt|signedblob|credential|credentials|secretaccesskey|presharedkey|"
-    r"authorization|signature|token|pagetoken|nextpagetoken|cak|ckn)$"
+    r"authorization|signature|token|pagetoken|nextpagetoken|cak|ckn|rawkey|rsaencryptedkey)$"
 )
 # Match descriptions that identify the value itself as a credential, not references to
 # keys, hashes, page cursors, labels describing policy, or arbitrary mentions in prose.
@@ -40,14 +41,25 @@ SECRET_DESCRIPTION = re.compile(
 )
 
 
-def redaction_graph(schemas, inventory):
+def review_fields(schema, path=()):
+    # Independent of masking rules: even a blandly named field must be reviewed.
+    is_map = "additionalProperties" in schema or (schema.get("type") == "object" and not schema.get("properties"))
+    if schema.get("type") == "string" or is_map:
+        yield ".".join(path) or "*", "map" if is_map else "string"
+    for field, prop in schema.get("properties", {}).items():
+        yield from review_fields(prop, (*path, field))
+    for key in ("items", "additionalProperties"):
+        if isinstance(schema.get(key), dict):
+            yield from review_fields(schema[key], (*path, "*"))
+
+
+def redaction_graph(schemas):
     def node(schema, owner="", path=(), metadata=False):
         # Follow the shape of metadata containers, not a list of their type names.
         # In particular, VM metadata can be items[] with key/value fields or an items map.
         metadata = metadata or owner.lower().endswith("metadata")
         additional = schema.get("additionalProperties")
         if isinstance(additional, dict) and "$ref" not in additional and metadata:
-            inventory.add((owner, ".".join(path) or "*", "metadata map"))
             return {"each": {"withhold": True}}
         if "$ref" in schema:
             return {"ref": schema["$ref"]}
@@ -58,16 +70,14 @@ def redaction_graph(schemas, inventory):
             desc = prop.get("description", "")
             metadata_field = "metadata" in normalized or normalized == "annotations"
             if metadata and field == "value" and "key" in schema["properties"]:
-                inventory.add((owner, ".".join(trail), "metadata entry value"))
                 child = {"withhold": True}
             elif (field in WITHHOLD.get(owner, ()) or SECRET_FIELD.fullmatch(normalized)
                   or (prop.get("type") == "string" and SECRET_DESCRIPTION.search(desc))):
-                if field not in {"pageToken", "nextPageToken"}:
-                    inventory.add((owner, ".".join(trail), "sensitive value"))
                 child = {"withhold": True}
-            elif "additionalProperties" in prop and (normalized.endswith(("label", "labels")) or normalized == "headers"
-                                                      or re.search(r"\b(?:arbitrary|unstructured|free.form)\b.*\bmetadata\b", desc, re.I | re.S)):
-                inventory.add((owner, ".".join(trail), "metadata or headers map"))
+            elif "additionalProperties" in prop and (normalized == "headers"
+                                                      or (owner, field) == ("NotificationChannel", "labels")
+                                                      or (not normalized.endswith(("label", "labels")) and
+                                                          re.search(r"\b(?:arbitrary|unstructured|free.form)\b.*\bmetadata\b", desc, re.I | re.S))):
                 child = {"each": {"withhold": True}}
             else:
                 child = node(prop, owner, trail, metadata or metadata_field)
@@ -97,7 +107,7 @@ def redaction_graph(schemas, inventory):
         active = found
 
 
-def project(service, doc, inventory):
+def project(service, doc):
     schemas = doc["schemas"]
 
     def operations(resource):
@@ -137,7 +147,7 @@ def project(service, doc, inventory):
         out[name] = spec
     assert out, service
     return {"origin": doc["rootUrl"].rstrip("/"), "version": doc["version"],
-            "revision": doc["revision"], "operations": out, "redactions": redaction_graph(schemas, inventory)}
+            "revision": doc["revision"], "operations": out, "redactions": redaction_graph(schemas)}
 
 
 def main():
@@ -150,10 +160,12 @@ def main():
     services = {}
     inventory = []
     for service, version in SERVICES.items():
-        fields = set()
         doc = json.loads((module / service / version / (service + "-api.json")).read_bytes())
-        services[service] = project(service, doc, fields)
-        inventory.extend(f"{service}.{name}.{path}\t{policy}\n" for name, path, policy in fields)
+        services[service] = project(service, doc)
+        for name, schema in doc["schemas"].items():
+            fields = sorted(f"{path}:{kind}" for path, kind in review_fields(schema))
+            if fields:
+                inventory.append(f"{service}.{name}\t{' '.join(fields)}\n")
     inventory.sort()
     if args.print_redaction_inventory:
         print("".join(inventory), end="")
@@ -167,7 +179,7 @@ def main():
         reviewed = (ROOT / "tests/gcp-redaction-inventory.txt").read_text().splitlines(keepends=True)
         if reviewed != inventory:
             print("".join(difflib.unified_diff(reviewed, inventory, fromfile="reviewed", tofile="discovery")), end="")
-            raise SystemExit("Review added/removed Google metadata and credential fields before updating the inventory")
+            raise SystemExit("Review added/removed Google string and map fields before updating the inventory")
         if not target.exists() or gzip.decompress(target.read_bytes()) != raw:
             raise SystemExit("GCP discovery catalog is stale; run python3 scripts/gen-gcp-operations.py")
     else:
