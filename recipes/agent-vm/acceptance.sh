@@ -8,12 +8,12 @@
 # Optional: LMGCP_VM_STARTUP_FILE, LMGCP_VM_IMAGE, VM_TEST_IDLE_MINUTES (default 2),
 # VM_IDLE_ENV_FILE, VM_IDLE_TIMER, VM_IDLE_SERVICE (defaults match startup.sh),
 # VM_SSH_KNOWN_HOSTS (host key pinned under LMGCP_VM_NAME; or opt in with VM_SSH_TRUST_NEW=1).
-# Test seams: GCLOUD, SSH, LMSCRIPT, AGENT_VM_RECIPE override individual executables/files.
+# Test seams: LMGCP, SSH, LMSCRIPT, AGENT_VM_RECIPE override individual executables/files.
 set +x
 set -euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-GCLOUD=${GCLOUD:-gcloud}
+LMGCP=${LMGCP:-lmgcp}
 SSH=${SSH:-ssh}
 LMSCRIPT=${LMSCRIPT:-lmscript}
 recipe=${AGENT_VM_RECIPE:-$here/agent-vm.lms}
@@ -36,7 +36,7 @@ esac
 for name in LMGCP_PROJECT LMGCP_ZONE LMGCP_VM_NAME; do need "$name"; done
 [[ $LMGCP_VM_NAME =~ ^lmgcp-[a-z0-9]([a-z0-9-]{0,55}[a-z0-9])?$ ]] || fail 'use a retained lmgcp- VM name'
 
-# Keep the credential out of the environment of recipe, Google Cloud CLI and SSH processes.
+# Keep the credential out of the environment of recipe, lmgcp and SSH processes.
 proxy_key=${LLMPROXY_KEY:-}
 export -n proxy_key
 unset LLMPROXY_KEY
@@ -54,8 +54,22 @@ cleanup() {
 }
 trap cleanup EXIT
 
-scope=(--project "$LMGCP_PROJECT" --zone "$LMGCP_ZONE" --quiet)
-describe() { "$GCLOUD" compute instances describe "$LMGCP_VM_NAME" "${scope[@]}" --format=json 2>/dev/null; }
+gcp_get() {
+    local op=$1 params=$2
+    "$LMGCP" gcp --live call compute "$op" "$params" 2>/dev/null | jq -e 'select(.ok == true) | .data'
+}
+describe() {
+    local params
+    params=$(jq -cn --arg project "$LMGCP_PROJECT" --arg zone "$LMGCP_ZONE" --arg instance "$LMGCP_VM_NAME" \
+        '{project: $project, zone: $zone, instance: $instance}')
+    gcp_get instances.get "$params"
+}
+describe_disk() {
+    local params
+    params=$(jq -cn --arg project "$LMGCP_PROJECT" --arg zone "$LMGCP_ZONE" --arg disk "$1" \
+        '{project: $project, zone: $zone, disk: $disk}')
+    gcp_get disks.get "$params"
+}
 recipe_action() {
     local log=$scratch/recipe.log
     if "$LMSCRIPT" "$recipe" --action "$@" --zone "$LMGCP_ZONE" --name "$LMGCP_VM_NAME" >"$log" 2>&1; then
@@ -137,7 +151,7 @@ verify_shape() {
         and any(.disks[]; .boot == true and .type == "PERSISTENT" and .autoDelete == true)
     ' <<< "$info" >/dev/null || return 1
     boot=$(jq -er '.disks[] | select(.boot == true) | .source | split("/")[-1]' <<< "$info") || return 1
-    size=$("$GCLOUD" compute disks describe "$boot" "${scope[@]}" --format='value(sizeGb)' 2>/dev/null) || return 1
+    size=$(describe_disk "$boot" | jq -er '.sizeGb // empty') || return 1
     [[ $size == "$LMGCP_VM_DISK_GB" ]]
 }
 password_refused() {
@@ -169,7 +183,10 @@ no_key() {
     [[ $result == 1 ]] # match and scan errors both fail
 }
 key_absent() {
-    describe | jq -r '.metadata | .. | strings' | no_key || return 1
+    # lmgcp gcp call withholds metadata values, so inspect instance attributes from inside the VM.
+    remote 'set -e; meta=$(curl -fsS -H "Metadata-Flavor: Google" "http://metadata.google.internal/computeMetadata/v1/instance/attributes/?recursive=true")
+        jq -e '\''type == "object" and has("startup-script")'\'' <<< "$meta" >/dev/null
+        printf "%s\n" "$meta"' </dev/null 2>/dev/null | no_key || return 1
     remote 'sudo -n journalctl --quiet --no-pager --output=cat' </dev/null 2>/dev/null | no_key || return 1
     remote 'set -e; test "$(stat -c %a "$HOME/.secrets")" = 700
         test "$(stat -c %a "$HOME/.secrets/llmproxy-app-key")" = 600
