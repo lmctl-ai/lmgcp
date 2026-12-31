@@ -210,6 +210,20 @@ lmscript examples/02_label_compliance_audit.lms
 ./bin/lmgcp --sweep --older-than-hours 0 --delete
 ```
 
+### General Google API calls
+
+```bash
+lmgcp gcp services
+lmgcp gcp describe compute instances.insert
+lmgcp gcp --dry-run call compute instances.list '{"zone":"<zone>"}'
+lmgcp gcp --live call compute instances.list '{"zone":"<zone>"}' '{"all_pages":true}'
+```
+
+The last two examples take the project from `LMGCP_PROJECT`; live Google calls use ADC. Mutations require
+`--live --allow-mutations` and a reusable caller UUID as `requestId` wherever Google supports it. Generic calls
+are not tracked by the typed cost or cleanup ledger. See [Google operations](durable-memory/gcp-operations.md)
+for the separate LMScript schema, request format, pagination, operation waits and credential exclusions.
+
 ### `lmcloud` (OpenTofu) Equivalents & Side-by-Side Comparison (`compare/`)
 
 Every `lmgcp` example (`01` .. `40`) has a 1-to-1 [`lmcloud`](https://github.com/lmctl-ai/lmcloud) (OpenTofu `v1.13.2` host) equivalent under [`compare/<example>/`](compare/) containing:

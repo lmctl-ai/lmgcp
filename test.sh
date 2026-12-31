@@ -136,8 +136,31 @@ grep -Fq "LMCODE_RETURN_BEGIN" <<<"$bad_out" || fail "bad bytecode missing envel
 grep -Fq '"code":"LOAD_BAD_BYTECODE"' <<<"$bad_out" || fail "bad bytecode missing LOAD_BAD_BYTECODE: $bad_out"
 ok "corrupt bytecode rejected with exit 3, envelope, and LOAD_BAD_BYTECODE"
 
-# 8. Memory budget enforcement test (runaway allocation returns a RUN_HOST envelope)
 export PATH="$PWD/$BUILD_DIR:$PATH"
+
+# The generic host uses its own schema and performs no credential lookup on dry invocations.
+python3 scripts/gen-gcp-operations.py --check
+ops_dir="$(mktemp -d build/gcp-operations.XXXXXX)"
+"$HOST" gcp --lmcode-schema --json > "$ops_dir/schema.json"
+cmp schema/gcp-operations.dsl.json "$ops_dir/schema.json" || fail 'Google operations schema mismatch'
+"$HOST" gcp --lmcode-signatures --without-std | grep -Fxq 'method GoogleOperations.call(string, string, string, string) -> string' || fail 'Google operations signature missing'
+"$HOST" gcp --dry-run call compute instances.list - <<< '{"project":"example","zone":"test-a"}' | grep -Fq '"dry_run":true' || fail 'Google operations CLI stdin dry run'
+cat > "$ops_dir/generic.lms" <<LMS
+s = load_schema(schema="$REPO_FOR_COMPILER/schema/gcp-operations.dsl.json");
+params = json_stringify({project:"example", zone:"test-a"});
+p = _lmcode_ s;
+  lmcode_return_put("call", gcp.call("compute", "instances.list", \${params}, "{}"));
+end _lmcode_
+r = run_lmcode(p, {command:["$HOST","gcp","--lmcode","\$DSLFILE"]});
+assert(r.ok, "generic operation host invocation failed");
+call = json_parse(r.result.call);
+assert(call.ok && call.dry_run, "generic call was not dry");
+LMS
+ops_out="$("$LMSCRIPT" --dry-run "$ops_dir/generic.lms" 2>&1)" || { rm -rf "$ops_dir"; fail "generic host dry invocation: $ops_out"; }
+rm -rf "$ops_dir"
+ok 'pinned discovery catalog and separate CLI/lmscript dry invocation'
+
+# 8. Memory budget enforcement test (runaway allocation returns a RUN_HOST envelope)
 mem_dir="$(mktemp -d build/mem.XXXXXX)"
 cat > "$mem_dir/oom.lms" <<LMS
 s = load_schema(cli="lmgcp");

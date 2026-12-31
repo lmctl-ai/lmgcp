@@ -1,0 +1,91 @@
+billingbudgets.GoogleCloudBillingBudgetsV1Filter.labels	metadata or headers map
+cloudresourcemanager.Operation.metadata	metadata map
+cloudresourcemanager.Project.labels	metadata or headers map
+compute.AWSV4Signature.accessKey	sensitive value
+compute.Address.labels	metadata or headers map
+compute.AttachedDiskInitializeParams.labels	metadata or headers map
+compute.BackendService.metadatas	metadata map
+compute.BackendServiceGroupHealth.annotations	metadata map
+compute.BackendServiceIAP.oauth2ClientSecret	sensitive value
+compute.BulkSetLabelsRequest.labels	metadata or headers map
+compute.Disk.labels	metadata or headers map
+compute.ErrorInfo.metadatas	metadata map
+compute.ExternalVpnGateway.labels	metadata or headers map
+compute.ForwardingRule.labels	metadata or headers map
+compute.GlobalSetLabelsRequest.labels	metadata or headers map
+compute.GlobalVmExtensionPolicyLabelSelector.inclusionLabels	metadata or headers map
+compute.GuestAttributes.variableValue	sensitive value
+compute.GuestAttributesEntry.value	sensitive value
+compute.HealthStatus.annotations	metadata map
+compute.Image.labels	metadata or headers map
+compute.Instance.labels	metadata or headers map
+compute.InstanceProperties.labels	metadata or headers map
+compute.InstancePropertiesPatch.labels	metadata or headers map
+compute.InstancePropertiesPatch.metadata	metadata map
+compute.InstanceSettingsMetadata.items	metadata map
+compute.InstancesSetLabelsRequest.labels	metadata or headers map
+compute.InstantSnapshot.labels	metadata or headers map
+compute.Interconnect.labels	metadata or headers map
+compute.InterconnectAttachment.labels	metadata or headers map
+compute.InterconnectDiagnosticsMacsecStatus.ckn	sensitive value
+compute.InterconnectMacsecConfigPreSharedKey.cak	sensitive value
+compute.InterconnectMacsecConfigPreSharedKey.ckn	sensitive value
+compute.MachineImage.labels	metadata or headers map
+compute.Metadata.items.*.value	metadata entry value
+compute.NetworkEndpoint.annotations	metadata map
+compute.NetworkEndpointGroup.annotations	metadata map
+compute.NodeTemplate.nodeAffinityLabels	metadata or headers map
+compute.PreservedState.metadata	metadata map
+compute.PublicAdvertisedPrefix.sharedSecret	sensitive value
+compute.RegionSetLabelsRequest.labels	metadata or headers map
+compute.ResourcePolicySnapshotSchedulePolicySnapshotProperties.labels	metadata or headers map
+compute.Screenshot.contents	sensitive value
+compute.SecurityPolicy.labels	metadata or headers map
+compute.SerialPortOutput.contents	sensitive value
+compute.ServiceAttachment.metadata	metadata map
+compute.Snapshot.labels	metadata or headers map
+compute.SourceInstanceProperties.labels	metadata or headers map
+compute.SslCertificate.privateKey	sensitive value
+compute.SslCertificateSelfManagedSslCertificate.privateKey	sensitive value
+compute.StoragePool.labels	metadata or headers map
+compute.TargetVpnGateway.labels	metadata or headers map
+compute.VmExtensionPolicyLabelSelector.inclusionLabels	metadata or headers map
+compute.VpnGateway.labels	metadata or headers map
+compute.VpnTunnel.labels	metadata or headers map
+compute.VpnTunnel.sharedSecret	sensitive value
+compute.ZoneSetLabelsRequest.labels	metadata or headers map
+iam.GoogleIamAdminV1WorkforcePoolProviderExtraAttributesOAuth2Client.clientSecret	sensitive value
+iam.GoogleIamAdminV1WorkforcePoolProviderOidc.clientSecret	sensitive value
+iam.OauthClientCredential.clientSecret	sensitive value
+iam.Operation.metadata	metadata map
+iam.ServiceAccountKey.privateKeyData	sensitive value
+iam.SignBlobResponse.signature	sensitive value
+iam.SignJwtResponse.signedJwt	sensitive value
+iam.WorkforcePoolProviderScimToken.securityToken	sensitive value
+logging.Location.labels	metadata or headers map
+logging.Location.metadata	metadata map
+logging.LogEntry.labels	metadata or headers map
+logging.MonitoredResource.labels	metadata or headers map
+logging.MonitoredResourceMetadata.systemLabels	metadata or headers map
+logging.MonitoredResourceMetadata.userLabels	metadata or headers map
+logging.Operation.metadata	metadata map
+logging.WriteLogEntriesRequest.labels	metadata or headers map
+monitoring.AlertPolicy.userLabels	metadata or headers map
+monitoring.BasicAuthentication.password	sensitive value
+monitoring.BasicService.serviceLabels	metadata or headers map
+monitoring.DroppedLabels.label	metadata or headers map
+monitoring.HttpCheck.headers	metadata or headers map
+monitoring.LogMetadata.extractedLabels	metadata or headers map
+monitoring.Metric.labels	metadata or headers map
+monitoring.MonitoredResource.labels	metadata or headers map
+monitoring.MonitoredResourceMetadata.systemLabels	metadata or headers map
+monitoring.MonitoredResourceMetadata.userLabels	metadata or headers map
+monitoring.NotificationChannel.labels	metadata or headers map
+monitoring.NotificationChannel.userLabels	metadata or headers map
+monitoring.PolicySnapshot.userLabels	metadata or headers map
+monitoring.PrometheusQueryLanguageCondition.labels	metadata or headers map
+monitoring.Service.userLabels	metadata or headers map
+monitoring.ServiceLevelObjective.userLabels	metadata or headers map
+monitoring.UptimeCheckConfig.userLabels	metadata or headers map
+serviceusage.GoogleApiServiceusageV2alphaConsumerPolicy.annotations	metadata or headers map
+serviceusage.Operation.metadata	metadata map
