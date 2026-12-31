@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the idle stop of startup.sh with fake /proc, ss, ps, journal and poweroff. No root, no waiting.
+# Tests the idle stop of startup.sh with fake /proc, ss, ps, stat, journal and poweroff. No root, no waiting.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
@@ -16,6 +16,10 @@ fake ss 'cat "$IDLE_ROOT/ss" 2>/dev/null'
 fake ps 'cat "$IDLE_ROOT/ps" 2>/dev/null'
 fake journalctl 'cat "$IDLE_ROOT/journal" 2>/dev/null'
 fake poweroff 'touch "$IDLE_ROOT/off"'
+# A test cannot set the change time of a file, so it is read from ctime/NAME; without it, long ago.
+fake stat 'for f; do :; done
+a=$(stat -c %X -- "$f") || exit 1
+echo "$a $(cat "$IDLE_ROOT/ctime/${f##*/}" 2>/dev/null || echo 1)"'
 }
 
 new() { # a fresh, idle machine
@@ -30,9 +34,15 @@ check() { # minutes to advance
   now=$((now + $1 * 60)) up=$((up + $1 * 60))
   echo "$up.00 0.00" > "$IDLE_ROOT/proc/uptime"
   rm -f "$IDLE_ROOT/off"
-  out=$(NOW=$now SS=$bin/ss PS_CMD=$bin/ps JOURNALCTL=$bin/journalctl POWEROFF=$bin/poweroff \
+  out=$(NOW=$now SS=$bin/ss PS_CMD=$bin/ps STAT_CMD=$bin/stat JOURNALCTL=$bin/journalctl POWEROFF=$bin/poweroff \
     "$IDLE_ROOT/usr/local/sbin/idle-stop-guard" 2>&1) || true
 }
+open_terminal() { # name seconds-from-now: a new terminal; access and change time are that of its opening
+  mkdir -p "$IDLE_ROOT/ctime"
+  touch -a -d "@$((now + $2))" "$IDLE_ROOT/dev/$1"
+  echo "$((now + $2))" > "$IDLE_ROOT/ctime/${1##*/}"
+}
+type_in() { touch -a -d "@$((now + $2))" "$IDLE_ROOT/dev/$1"; } # name seconds-from-now
 expect() { # name stays|stops [text in the log]
   local got=stays
   [ -e "$IDLE_ROOT/off" ] && got=stops
@@ -154,7 +164,7 @@ for n in 2 9; do touch -m -d "@$((now + 120))" "$IDLE_ROOT/dev/pts/$n"; done
 proc 200 1 2 codex
 check 5; expect "warns every terminal five minutes before stop" stays "warned terminals"
 for n in 2 9; do
-  if ! grep -q 'Idle shutdown in 5 minutes' "$IDLE_ROOT/dev/pts/$n"; then
+  if ! grep -q 'Idle shutdown within 5 minutes' "$IDLE_ROOT/dev/pts/$n"; then
     echo "FAIL missing warning on terminal $n"
     failed=1
   fi
@@ -166,6 +176,85 @@ new
 touch -a -d @1 "$IDLE_ROOT/dev/pts/8"
 check 60; expect "missed warning tick still gives a terminal notice" stays "warned terminals"
 check 5; expect "late notice still gets five minutes" stops
+
+# Opening a terminal is not typing.
+new
+check 5
+for n in 3 4 5; do open_terminal "pts/$n" 100; done
+check 5; expect "three new terminal windows are not typing" stays "below limit"
+check 45; expect "untouched new windows are warned" stays "warned terminals"
+check 5; expect "untouched new windows do not hold the machine" stops
+new
+echo tty1 > "$IDLE_ROOT/ps"
+open_terminal tty1 2
+open_terminal ttyS0 2
+check 5; expect "the first check after boot sees no typing on the consoles" stays "below limit"
+check 50; expect "consoles nobody typed on are warned" stays "warned terminals"
+check 5; expect "consoles nobody typed on stop" stops
+new
+check 55
+open_terminal pts/6 60
+type_in pts/6 200
+check 5; expect "typing in a terminal opened since the last check stays" stays "tty:input"
+check 55; expect "that terminal is warned when the typing ends" stays "warned terminals"
+check 5; expect "and then stops" stops
+new
+open_terminal pts/7 10
+type_in pts/7 100
+check 5; expect "typing before the first check after boot stays" stays "tty:input"
+new
+check 5
+open_terminal pts/7 10
+type_in pts/7 100
+check 5; expect "typing in a terminal stays" stays "tty:input"
+# The window is closed and another one gets the same number.
+open_terminal pts/7 200
+check 5; expect "a terminal number used again is not typing" stays "below limit"
+type_in pts/7 100
+check 5; expect "typing in the terminal that reuses the number stays" stays "tty:input"
+new
+check 5
+open_terminal pts/8 100
+echo "$((now + 250))" > "$IDLE_ROOT/ctime/8"
+check 5; expect "a terminal whose mode changed after its last input is not typing" stays "below limit"
+new
+check 5
+open_terminal pts/8 100
+type_in pts/8 200
+printf '#!/bin/sh\nexit 1\n' > "$bin/nostat" && chmod +x "$bin/nostat"
+now=$((now + 300)) up=$((up + 300))
+echo "$up.00 0.00" > "$IDLE_ROOT/proc/uptime"
+out=$(NOW=$now SS=$bin/ss PS_CMD=$bin/ps STAT_CMD=$bin/nostat JOURNALCTL=$bin/journalctl POWEROFF=$bin/poweroff \
+  "$IDLE_ROOT/usr/local/sbin/idle-stop-guard" 2>&1) || true
+expect "terminal times that cannot be read are not typing" stays "below limit"
+
+# A limit shorter than one check: the warning waits for the last fifth of the limit.
+new
+sed -i 's/^IDLE_MINUTES=.*/IDLE_MINUTES=2/' "$IDLE_ROOT/etc/idle-stop.conf"
+open_terminal pts/1 0
+check 1; expect "a 2-minute limit does not warn at once" stays "below limit"
+now=$((now + 35)) up=$((up + 35))
+check 0; expect "a 2-minute limit does not warn before its last fifth" stays "below limit"
+now=$((now + 1)) up=$((up + 1))
+check 0; expect "a 2-minute limit warns in its last fifth" stays "warned terminals"
+grep -q 'Idle shutdown within 5 minutes' "$IDLE_ROOT/dev/pts/1" || { echo 'FAIL missing warning with a short limit'; failed=1; }
+now=$((now + 23)) up=$((up + 23))
+check 0; expect "a 2-minute limit waits out the fifth after the warning" stays "within warning period"
+now=$((now + 1)) up=$((up + 1))
+check 0; expect "a 2-minute limit stops when limit and fifth have passed" stops "limit=2m"
+new
+sed -i 's/^IDLE_MINUTES=.*/IDLE_MINUTES=2/' "$IDLE_ROOT/etc/idle-stop.conf"
+open_terminal pts/1 0
+check 5; expect "a 2-minute limit warns at the first real check" stays "warned terminals"
+check 5; expect "a 2-minute limit stops one check later" stops
+new
+sed -i 's/^IDLE_MINUTES=.*/IDLE_MINUTES=2/' "$IDLE_ROOT/etc/idle-stop.conf"
+check 5; expect "a 2-minute limit without a terminal stops at the first check" stops
+new
+sed -i 's/^IDLE_MINUTES=.*/IDLE_MINUTES=5/' "$IDLE_ROOT/etc/idle-stop.conf"
+open_terminal pts/1 0
+check 5; expect "a 5-minute limit warns at the first check" stays "warned terminals"
+check 5; expect "a 5-minute limit stops one check later" stops
 
 new
 echo $((1000000 + 7200)) > "$IDLE_ROOT/run/keep-awake"

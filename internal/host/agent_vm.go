@@ -86,8 +86,28 @@ func (h *Host) agentVMNetwork(zone, network, subnet string) (string, error) {
 	return "regions/" + region + "/subnetworks/" + subnet, nil
 }
 
+// madeByAgentVMRecipe reports whether a VM may be started, stopped, deleted or reported
+// as its own by the recipe. Both kinds carry the keep label and a run label. A VM of this
+// version also carries the recipe label. The released recipe (v0.2.0) set no recipe label
+// and made only Spot VMs, so a Spot VM without that label counts as well.
+func madeByAgentVMRecipe(labels map[string]string, provisioningModel string) bool {
+	if labels[safety.KeepLabelKey] != "true" || labels[safety.TestLabelKey] == "" {
+		return false
+	}
+	recipe, labelled := labels[agentVMLabelKey]
+	if labelled {
+		return recipe == agentVMLabelValue
+	}
+	return provisioningModel == "SPOT"
+}
+
+// checkAgentVMCreate keeps the recipe from reporting another VM of the same name as its own.
+// A VM that could not be read is passed on with its error, which says what is not known.
 func (h *Host) checkAgentVMCreate(vm *ComputeInstance, recipe bool) *ComputeInstance {
-	if recipe && vm.StatusVal != "ERROR" && vm.LabelsVal[agentVMLabelKey] != agentVMLabelValue {
+	if !recipe || h.LastError() != "" || vm.StatusVal == "ERROR" {
+		return vm
+	}
+	if !madeByAgentVMRecipe(vm.LabelsVal, vm.ProvisioningModelVal) {
 		h.fail(fmt.Errorf("VM %q already exists but was not created by this recipe", vm.NameVal))
 		return failedComputeInstance(vm.ZoneVal, vm.NameVal)
 	}
@@ -109,7 +129,11 @@ func (h *Host) ComputeAgentVMAction(zone, name, action string) bool {
 		h.fail(err)
 		return false
 	}
-	if vm.Id == 0 || vm.Name != name || vm.Labels[agentVMLabelKey] != agentVMLabelValue || vm.Labels[safety.KeepLabelKey] != "true" || vm.Labels[safety.TestLabelKey] == "" {
+	provisioning := ""
+	if vm.Scheduling != nil {
+		provisioning = vm.Scheduling.ProvisioningModel
+	}
+	if vm.Id == 0 || vm.Name != name || !madeByAgentVMRecipe(vm.Labels, provisioning) {
 		h.fail(fmt.Errorf("refusing %s: VM %q was not created by this recipe or has no instance ID", action, name))
 		return false
 	}

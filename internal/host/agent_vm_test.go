@@ -3,11 +3,18 @@
 package host
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/lmctl-ai/lmgcp/internal/safety"
+	"google.golang.org/api/compute/v1"
+	"google.golang.org/api/option"
 )
 
 func TestAgentVMLifecycleInFake(t *testing.T) {
@@ -63,31 +70,170 @@ func TestAgentVMLifecycleInFake(t *testing.T) {
 	}
 }
 
-func TestAgentVMDoesNotAdoptAnotherKeptInstance(t *testing.T) {
+// The released recipe (v0.2.0) made its VM with compute_create_spot_vm: Spot, the keep
+// label and a run label, no recipe label. Such a VM stays manageable by the recipe.
+func TestAgentVMManagesVMOfReleasedRecipe(t *testing.T) {
 	server := spotTestServer(t)
 	creator := spotTestHost(t, server, false)
 	later := spotTestHost(t, server, false)
-	foreign := createTestSpotVM(t, creator)
+	old := createTestSpotVM(t, creator)
 	if creator.LastError() != "" {
 		t.Fatal(creator.LastError())
 	}
-	// Even this run's general label editor cannot add the recipe's internal marker.
-	if !creator.ComputeSetInstanceLabels(testSpotZone, foreign.NameVal, map[string]string{agentVMLabelKey: agentVMLabelValue}) {
+	// The general label editor cannot add the recipe's own label.
+	if !creator.ComputeSetInstanceLabels(testSpotZone, old.NameVal, map[string]string{agentVMLabelKey: agentVMLabelValue}) {
 		t.Fatal(creator.LastError())
 	}
-	for _, actor := range []*Host{creator, later} {
-		for _, action := range []string{"start", "stop", "delete"} {
-			if actor.ComputeAgentVMAction(testSpotZone, foreign.NameVal, action) || !strings.Contains(actor.LastError(), "not created by this recipe") {
-				t.Fatalf("accepted %s of an unrelated retained VM: %s", action, actor.LastError())
-			}
+	labels := later.ComputeGetInstance(testSpotZone, old.NameVal).LabelsVal
+	if _, labelled := labels[agentVMLabelKey]; labelled || labels[safety.KeepLabelKey] != "true" || labels[safety.TestLabelKey] == "" {
+		t.Fatalf("not the labels of the released recipe: %v", labels)
+	}
+	id := func() uint64 {
+		t.Helper()
+		instance, err := later.computeSvc.Instances.Get(later.projectID, testSpotZone, old.NameVal).Do()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return instance.Id
+	}
+	before := id()
+	// A create with the same name reports the VM and changes nothing, whatever kind is asked for.
+	for _, kind := range []string{"spot", "normal"} {
+		vm := later.ComputeCreateAgentVM(testSpotZone, old.NameVal, "e2-standard-2", testSpotImage, 30, "worker", spotTestPublicKey(t), "#!/bin/sh\ntrue\n", kind, "default", "", "purpose=other")
+		if later.LastError() != "" || vm.StatusVal != "RUNNING" || vm.ProvisioningModelVal != "SPOT" || vm.MachineTypeVal != old.MachineTypeVal || vm.LabelsVal["purpose"] != "" || id() != before {
+			t.Fatalf("create %s did not report the existing VM unchanged: %#v (%s)", kind, vm, later.LastError())
 		}
 	}
-	vm := later.ComputeCreateAgentVM(testSpotZone, foreign.NameVal, "e2-standard-2", testSpotImage, 30, "worker", spotTestPublicKey(t), "#!/bin/sh\ntrue\n", "normal", "default", "", "")
-	if vm.StatusVal != "ERROR" || !strings.Contains(later.LastError(), "not created by this recipe") {
-		t.Fatalf("adopted foreign VM: %#v", vm)
+	for _, action := range []struct{ verb, status string }{{"stop", "TERMINATED"}, {"start", "RUNNING"}} {
+		if !later.ComputeAgentVMAction(testSpotZone, old.NameVal, action.verb) {
+			t.Fatalf("%s: %s", action.verb, later.LastError())
+		}
+		if vm := later.ComputeGetInstance(testSpotZone, old.NameVal); vm.StatusVal != action.status || id() != before {
+			t.Fatalf("after %s: %#v", action.verb, vm)
+		}
 	}
-	if vm := later.ComputeGetInstance(testSpotZone, foreign.NameVal); vm.StatusVal != "RUNNING" || vm.ProvisioningModelVal != "SPOT" {
-		t.Fatalf("foreign VM changed: %#v", vm)
+	if !later.ComputeAgentVMAction(testSpotZone, old.NameVal, "delete") {
+		t.Fatal(later.LastError())
+	}
+	if vm := later.existingComputeInstance(testSpotZone, old.NameVal); vm != nil {
+		t.Fatalf("VM still exists: %#v", vm)
+	}
+}
+
+func TestAgentVMNeverActsOnForeignVM(t *testing.T) {
+	spot := &compute.Scheduling{ProvisioningModel: "SPOT", InstanceTerminationAction: "STOP"}
+	standard := &compute.Scheduling{ProvisioningModel: "STANDARD"}
+	both := func(more ...string) map[string]string {
+		labels := map[string]string{safety.KeepLabelKey: "true", safety.TestLabelKey: "run-of-someone-else"}
+		for i := 0; i+1 < len(more); i += 2 {
+			labels[more[i]] = more[i+1]
+		}
+		return labels
+	}
+	for _, test := range []struct {
+		name       string
+		labels     map[string]string
+		scheduling *compute.Scheduling
+	}{
+		{"no labels", nil, spot},
+		{"keep label only", map[string]string{safety.KeepLabelKey: "true"}, spot},
+		{"run label only", map[string]string{safety.TestLabelKey: "run-of-someone-else"}, spot},
+		{"keep label not true", map[string]string{safety.KeepLabelKey: "yes", safety.TestLabelKey: "run-of-someone-else"}, spot},
+		{"both labels on a standard VM", both(), standard},
+		{"both labels without scheduling", both(), nil},
+		{"both labels and another recipe", both(agentVMLabelKey, "other"), spot},
+		{"both labels and an empty recipe label", both(agentVMLabelKey, ""), spot},
+		{"the recipe label alone", map[string]string{agentVMLabelKey: agentVMLabelValue}, standard},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			server := spotTestServer(t)
+			first := spotTestHost(t, server, false)
+			later := spotTestHost(t, server, false)
+			const name = "lmgcp-foreign-fixture"
+			op, err := first.computeSvc.Instances.Insert(first.projectID, testSpotZone, &compute.Instance{
+				Name: name, MachineType: "zones/" + testSpotZone + "/machineTypes/e2-medium", Labels: test.labels, Scheduling: test.scheduling,
+			}).Do()
+			if err == nil {
+				_, err = first.waitComputeOperation(context.Background(), testSpotZone, op)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			get := func() *compute.Instance {
+				t.Helper()
+				instance, err := first.computeSvc.Instances.Get(first.projectID, testSpotZone, name).Do()
+				if err != nil {
+					t.Fatal(err)
+				}
+				return instance
+			}
+			before := get()
+			if before.Id == 0 || before.Status != "RUNNING" {
+				t.Fatalf("fixture: %#v", before)
+			}
+			for _, actor := range []*Host{first, later} {
+				for _, action := range []string{"start", "stop", "delete"} {
+					if actor.ComputeAgentVMAction(testSpotZone, name, action) || !strings.Contains(actor.LastError(), "not created by this recipe") {
+						t.Fatalf("accepted %s of a foreign VM: %s", action, actor.LastError())
+					}
+				}
+				for _, kind := range []string{"spot", "normal"} {
+					vm := actor.ComputeCreateAgentVM(testSpotZone, name, "e2-standard-2", testSpotImage, 30, "worker", spotTestPublicKey(t), "#!/bin/sh\ntrue\n", kind, "default", "", "")
+					if vm.StatusVal != "ERROR" || !strings.Contains(actor.LastError(), "not created by this recipe") {
+						t.Fatalf("create %s reported a foreign VM as its own: %#v (%s)", kind, vm, actor.LastError())
+					}
+				}
+			}
+			after := get()
+			if after.Id != before.Id || after.Status != "RUNNING" || len(after.Labels) != len(test.labels) {
+				t.Fatalf("foreign VM changed: %#v", after)
+			}
+		})
+	}
+}
+
+func TestAgentVMWording(t *testing.T) {
+	h := spotTestHost(t, spotTestServer(t), false)
+	create := func(kind, machine string) *ComputeInstance {
+		return h.ComputeCreateAgentVM(testSpotZone, "lmgcp-wording-fixture", machine, testSpotImage, 20, "worker", spotTestPublicKey(t), "#!/bin/sh\ntrue\n", kind, "default", "", "")
+	}
+	if create("normal", "n2-standard-64"); !strings.HasPrefix(h.LastError(), "VM machine type must be") {
+		t.Errorf("a normal VM is not called a Spot VM: %s", h.LastError())
+	}
+	if create("spot", "n2-standard-64"); !strings.HasPrefix(h.LastError(), "Spot VM machine type must be") {
+		t.Errorf("a Spot VM is called one: %s", h.LastError())
+	}
+
+	// The create succeeds and every read of the new VM after it fails.
+	server := spotTestServer(t)
+	h = spotTestHost(t, server, false)
+	origin, err := url.Parse(server.URL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httputil.NewSingleHostReverseProxy(origin)
+	created := false
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if created && r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/instances/lmgcp-wording-fixture") {
+			http.Error(w, `{"error":{"code":403,"message":"read refused"}}`, http.StatusForbidden)
+			return
+		}
+		created = created || r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/instances")
+		proxy.ServeHTTP(w, r)
+	}))
+	defer front.Close()
+	h.computeSvc, err = compute.NewService(context.Background(), option.WithEndpoint(front.URL+"/_svc/compute/"), option.WithoutAuthentication())
+	if err != nil {
+		t.Fatal(err)
+	}
+	vm := create("normal", "e2-medium")
+	message := h.LastError()
+	if !created || vm.StatusVal != "ERROR" || !strings.Contains(message, "state is unknown") || !strings.Contains(message, "--action status") ||
+		strings.Contains(message, "not created by this recipe") || strings.Contains(message, "Spot") {
+		t.Fatalf("a failed read after a create must say unknown: %#v (%s)", vm, message)
+	}
+	if instance, err := h.computeSvc.Instances.Get(h.projectID, testSpotZone, "lmgcp-wording-fixture").Do(); err == nil || instance != nil {
+		t.Fatal("the fixture did not refuse the read")
 	}
 }
 

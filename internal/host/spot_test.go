@@ -210,7 +210,7 @@ func TestSpotStartupAllowsRuntimeValues(t *testing.T) {
 		"export APP_TOKEN=$(cat \"$TOKEN_FILE\")",
 		strings.Repeat("x", 256*1024),
 	} {
-		if err := validateSpotVM(testSpotZone, testSpotName, "e2-medium", testSpotImage, 20, "worker", key, startup); err != nil {
+		if err := validateRetainedVM("Spot VM", testSpotZone, testSpotName, "e2-medium", testSpotImage, 20, "worker", key, startup); err != nil {
 			t.Fatal(err)
 		}
 	}
