@@ -2,7 +2,7 @@
 
 ## Local Build & Verification Gate
 
-By user decision, **local build and `./test.sh` are the primary verification gate** (there is no blocking CI gate for documentation/memory updates, and `.github/workflows/ci.yml` ignores `durable-memory/**` and `**.md`).
+By user decision, **local build and `./test.sh` are the verification gate**; no CI runs.
 
 ```bash
 # Stamp version (or pass explicit X.Y.Z), build binary, and regenerate embedded schema if signatures changed:
@@ -34,12 +34,22 @@ CGO_ENABLED=0 go build -o bin/lmgcp ./cmd/lmgcp
 6. All 40 `.lms` examples in `examples/*.lms` execute cleanly against the in-process fake GCP server, print `ok ...` and `estimated cost: $0.00xx` (or `$0.00`), write `build/evidence/live-cost-<example>.json`, and produce valid PNGs (`89504e47` magic bytes) in `docs/images/`.
 7. All 40 `lmcloud` OpenTofu equivalents in `compare/<example>/` (`main.tf` + `<example>.lms`), `compare/RESULTS.md`, and `./compare/run.sh 04_gcs_bucket_lifecycle_ephemeral` pass.
 
-## 5-Platform Release Workflow (`.github/workflows/ci.yml`)
+## Release (local, the normal way)
 
-- Triggers are pushes to `main` and `workflow_dispatch`; both use fake endpoints only (no OIDC, no cloud credentials). A tag push alone starts nothing.
-- A push to `main` releases `v<MAJOR.MINOR of VERSION>.<run number>`. A dispatch on a `v*` tag releases exactly that tag's version. A dispatch on a branch releases nothing.
-- Matrix builds native binaries across 5 targets: `linux-x64` (`ubuntu-22.04`), `linux-arm64` (`ubuntu-22.04-arm`), `macos-arm64` (`macos-15`), `macos-x64` (`macos-15-intel`), and `windows-x64` (`windows-2022`). While cross-repo rules permit Windows to be a stub early when native C/C++ dependencies require it, `lmgcp-windows-x64.exe` is a full functional `CGO_ENABLED=0` Go binary that passes the entire `./test.sh` suite on Windows.
-- The `release` job verifies `dist/lmgcp-linux-x64 --version` against the release tag, generates `SHA256SUMS`, and publishes all 6 assets (`5` platform binaries + `SHA256SUMS`) to GitHub Releases.
+Releases are built and tested on the release machine, not in CI (owner, 2026-12-31). The `ci` workflow is disabled and stays disabled.
+
+1. Set `VERSION` and `cmd/lmgcp/VERSION`, add a `## vX.Y.Z` section to `CHANGELOG.md`, and push to `main`.
+2. `scripts/release-local.sh [REF]` builds the five files from a clean worktree of REF with the workflow's flags and names, vets each target, checks the macOS arm64 ad-hoc signature, runs `go test ./...` and `./test.sh` on linux-x64, and writes `SHA256SUMS`. Files go to `~/.cache/lmgcp-release/vX.Y.Z/dist`. It needs Go, `lmscript` and `gh`.
+3. `scripts/release-local.sh --publish [REF]` does the same, then tags, pushes the tag and creates the GitHub release with the changelog section as notes. It refuses an existing release.
+4. Check as a user: download into an empty directory, `sha256sum -c SHA256SUMS`, `--version`, `gcp describe compute instances.insert`, and a `gcp --dry-run call`.
+
+The script runs only linux-x64. It runs `--version` for linux-arm64 if `qemu-aarch64-static` is installed. macOS and Windows files are cross-compiled and not run; say so in the release report, or run them on such a machine.
+
+For v0.2.0, linux-arm64 also passed the Go tests of `operations`, `safety`, `host` and `gcp` under qemu in a container.
+
+## The disabled workflow (`.github/workflows/ci.yml`)
+
+Kept for reference. If enabled, a push to `main` releases `v<MAJOR.MINOR of VERSION>.<run number>`, a manual dispatch on a `v*` tag releases that version, and a tag push alone starts nothing. It builds natively on five runners and runs `./test.sh` on each, which the local release does not.
 
 ## Versions Released
 
