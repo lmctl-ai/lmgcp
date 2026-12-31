@@ -258,6 +258,11 @@ func Register(reg *lmcode.Registry, h *Host) error {
 	}); err != nil {
 		return err
 	}
+	if err := m("Gcp", "compute_agent_vm_set_startup", []string{"string", "string", "string"}, "bool", func(self any, a []lmcode.Value) (lmcode.Value, error) {
+		return lmcode.Bool(self.(*Host).ComputeAgentVMSetStartup(a[0].Str, a[1].Str, a[2].Str)), nil
+	}); err != nil {
+		return err
+	}
 	if err := m("Gcp", "compute_set_instance_labels", []string{"string", "string", "StrMap"}, "bool", func(self any, a []lmcode.Value) (lmcode.Value, error) {
 		return lmcode.Bool(self.(*Host).ComputeSetInstanceLabels(a[0].Str, a[1].Str, extractStrMap(a[2]))), nil
 	}); err != nil {

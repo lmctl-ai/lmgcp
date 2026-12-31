@@ -254,3 +254,102 @@ func TestAgentVMValidatesNetworkAndReservedLabels(t *testing.T) {
 		t.Fatalf("invalid input created a VM: %#v", vm)
 	}
 }
+
+func TestAgentVMChangesKindInPlace(t *testing.T) {
+	server := spotTestServer(t)
+	creator := spotTestHost(t, server, false)
+	later := spotTestHost(t, server, false)
+	old := createTestSpotVM(t, creator)
+	if creator.LastError() != "" {
+		t.Fatal(creator.LastError())
+	}
+	get := func() *compute.Instance {
+		t.Helper()
+		instance, err := later.computeSvc.Instances.Get(later.projectID, testSpotZone, old.NameVal).Do()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return instance
+	}
+	before := get()
+	if later.ComputeAgentVMAction(testSpotZone, old.NameVal, "make-normal") || !strings.Contains(later.LastError(), "stop it before") {
+		t.Fatalf("changed a running VM: %s", later.LastError())
+	}
+	if vm := get(); vm.Scheduling.ProvisioningModel != "SPOT" || vm.Labels[agentVMLabelKey] != "" {
+		t.Fatalf("a refused change touched the VM: %#v %v", vm.Scheduling, vm.Labels)
+	}
+	if !later.ComputeAgentVMAction(testSpotZone, old.NameVal, "stop") {
+		t.Fatal(later.LastError())
+	}
+	for _, step := range []struct{ action, model, termination, maintenance string }{
+		{"make-normal", "STANDARD", "", "MIGRATE"},
+		{"make-normal", "STANDARD", "", "MIGRATE"},
+		{"make-spot", "SPOT", "STOP", "TERMINATE"},
+		{"make-normal", "STANDARD", "", "MIGRATE"},
+	} {
+		if !later.ComputeAgentVMAction(testSpotZone, old.NameVal, step.action) || later.LastError() != "" {
+			t.Fatalf("%s: %s", step.action, later.LastError())
+		}
+		vm := get()
+		s := vm.Scheduling
+		if s.ProvisioningModel != step.model || s.InstanceTerminationAction != step.termination || s.OnHostMaintenance != step.maintenance ||
+			s.Preemptible != (step.model == "SPOT") || s.AutomaticRestart == nil || *s.AutomaticRestart != (step.model == "STANDARD") {
+			t.Fatalf("after %s: %#v", step.action, s)
+		}
+		if vm.Id != before.Id || vm.Status != "TERMINATED" || vm.Labels[agentVMLabelKey] != agentVMLabelValue || len(vm.Labels) != len(before.Labels)+1 {
+			t.Fatalf("after %s: id %d, %s, labels %v", step.action, vm.Id, vm.Status, vm.Labels)
+		}
+		for key, value := range before.Labels {
+			if vm.Labels[key] != value {
+				t.Fatalf("after %s label %s changed: %v", step.action, key, vm.Labels)
+			}
+		}
+	}
+	// The changed VM is still the recipe's.
+	for _, action := range []string{"start", "stop", "delete"} {
+		if !later.ComputeAgentVMAction(testSpotZone, old.NameVal, action) {
+			t.Fatalf("%s of the standard VM: %s", action, later.LastError())
+		}
+	}
+}
+
+func TestAgentVMReplacesOnlyTheStartupScript(t *testing.T) {
+	server := spotTestServer(t)
+	creator := spotTestHost(t, server, false)
+	later := spotTestHost(t, server, false)
+	old := createTestSpotVM(t, creator)
+	if creator.LastError() != "" {
+		t.Fatal(creator.LastError())
+	}
+	items := func() map[string]string {
+		t.Helper()
+		instance, err := later.computeSvc.Instances.Get(later.projectID, testSpotZone, old.NameVal).Do()
+		if err != nil {
+			t.Fatal(err)
+		}
+		values := map[string]string{}
+		for _, item := range instance.Metadata.Items {
+			values[item.Key] = *item.Value
+		}
+		return values
+	}
+	before := items()
+	script := "#!/bin/sh\necho newer\n"
+	for range 2 {
+		if !later.ComputeAgentVMSetStartup(testSpotZone, old.NameVal, script) || later.LastError() != "" {
+			t.Fatal(later.LastError())
+		}
+	}
+	after := items()
+	if len(after) != len(before) || after["startup-script"] != script {
+		t.Fatalf("metadata after: %v", after)
+	}
+	for key, value := range before {
+		if key != "startup-script" && after[key] != value {
+			t.Fatalf("item %s changed", key)
+		}
+	}
+	if later.ComputeAgentVMSetStartup(testSpotZone, old.NameVal, "") || later.ComputeAgentVMSetStartup(testSpotZone, "other-vm", script) {
+		t.Fatal("accepted an empty script or a name that is not the recipe's")
+	}
+}

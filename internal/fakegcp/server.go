@@ -647,6 +647,28 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 						return
 					}
 					apply = func() { inst.Labels = req.Labels }
+				case "setMetadata":
+					var req compute.Metadata
+					if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+						writeErr(w, http.StatusBadRequest, err.Error())
+						return
+					}
+					apply = func() { inst.Metadata = &req }
+				case "setScheduling":
+					var req compute.Scheduling
+					if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+						writeErr(w, http.StatusBadRequest, err.Error())
+						return
+					}
+					if inst.Status != "TERMINATED" {
+						writeErr(w, http.StatusBadRequest, "scheduling can only be set on a stopped instance")
+						return
+					}
+					if req.ProvisioningModel != "SPOT" && req.InstanceTerminationAction != "" {
+						writeErr(w, http.StatusBadRequest, "instance termination action needs a Spot instance")
+						return
+					}
+					apply = func() { inst.Scheduling = &req }
 				default:
 					writeNotFound(w, "unsupported instance action")
 					return

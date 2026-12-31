@@ -1,10 +1,10 @@
 # Manage a retained Compute Engine VM using the lmgcp host on PATH.
 args = args_parse(ARGV, {
-  action: {type: "string", default: getenv("LMGCP_VM_ACTION", "status"), description: "create, status, start, stop, or delete"},
+  action: {type: "string", default: getenv("LMGCP_VM_ACTION", "status"), description: "create, status, start, stop, delete, convert, or startup"},
   zone: {type: "string", default: getenv("LMGCP_ZONE", ""), description: "Compute Engine zone (defaults to the host zone)"},
   name: {type: "string", default: getenv("LMGCP_VM_NAME", ""), description: "VM name beginning with lmgcp-"},
   machine: {type: "string", default: getenv("LMGCP_VM_MACHINE", "e2-medium"), description: "VM machine type"},
-  kind: {type: "string", default: getenv("LMGCP_VM_KIND", "spot"), description: "spot (default) or normal"},
+  kind: {type: "string", default: getenv("LMGCP_VM_KIND", "spot"), description: "spot (default) or normal; with convert, the kind to change a stopped VM to"},
   network: {type: "string", default: getenv("LMGCP_VM_NETWORK", "default"), description: "existing VPC network name"},
   subnet: {type: "string", default: getenv("LMGCP_VM_SUBNET", ""), description: "existing subnet name in the VM's region"},
   labels: {type: "string", default: getenv("LMGCP_VM_LABELS", ""), description: "comma-separated key=value labels for create"},
@@ -13,16 +13,22 @@ args = args_parse(ARGV, {
   "ssh-user": {type: "string", default: getenv("LMGCP_VM_SSH_USER", ""), description: "Linux login name"},
   "ssh-key-file": {type: "string", default: getenv("LMGCP_VM_SSH_KEY_FILE", ""), description: "SSH public key file"},
   "startup-file": {type: "string", default: getenv("LMGCP_VM_STARTUP_FILE", ""), description: "startup script file"}
-}, "agent-vm.lms --action create|status|start|stop|delete --name NAME [options]");
+}, "agent-vm.lms --action create|status|start|stop|delete|convert|startup --name NAME [options]");
 if (args.help_requested) { println(args.help); exit(0); }
 o = args.values;
-assert(regex_test(o.action, "^(create|status|start|stop|delete)$"), "invalid --action");
+assert(regex_test(o.action, "^(create|status|start|stop|delete|convert|startup)$"), "invalid --action");
 assert(o.name != "", "--name or LMGCP_VM_NAME is required");
 
 ssh_key = "";
 startup = "";
-if (o.action == "create") {
+if (o.action == "startup") {
+  assert(o["startup-file"] != "", "startup requires --startup-file");
+  startup = read_file(o["startup-file"]);
+}
+if (o.action == "create" || o.action == "convert") {
   assert(o.kind == "spot" || o.kind == "normal", "--kind must be spot or normal");
+}
+if (o.action == "create") {
   assert(regex_test(o.disk, "^(100|[1-9][0-9])$"), "--disk must be 10 to 100 GB");
   assert(o["ssh-user"] != "" && o["ssh-key-file"] != "" && o["startup-file"] != "", "create requires --ssh-user, --ssh-key-file, and --startup-file");
   ssh_key = trim(read_file(o["ssh-key-file"]));
@@ -48,7 +54,13 @@ program = _lmcode_ schema;
     lmcode_return_put("deleted", gcp.compute_agent_vm_action(zone, name, action));
   } else {
     let ok = true;
-    if (action != "status") { ok = gcp.compute_agent_vm_action(zone, name, action); }
+    if (action == "startup") {
+      ok = gcp.compute_agent_vm_set_startup(zone, name, ${startup});
+    } else if (action == "convert") {
+      ok = gcp.compute_agent_vm_action(zone, name, "make-" + ${o.kind});
+    } else if (action != "status") {
+      ok = gcp.compute_agent_vm_action(zone, name, action);
+    }
     if (ok) { report(gcp.compute_get_instance(zone, name)); }
   }
   lmcode_return_put("error", gcp.last_error());

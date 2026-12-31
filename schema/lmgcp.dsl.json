@@ -638,6 +638,16 @@
             "returns": "int"
           }
         ],
+        "compute_agent_vm_set_startup": [
+          {
+            "params": [
+              "string",
+              "string",
+              "string"
+            ],
+            "returns": "bool"
+          }
+        ],
         "compute_agent_vm_action": [
           {
             "params": [

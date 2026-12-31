@@ -12,6 +12,10 @@ Set `--action` to `status`, `start`, `stop`, or `delete` in later invocations wi
 
 Spot is the default. Pass `--kind normal` for a standard VM, or set `LMGCP_VM_KIND`. To use an existing VPC, pass `--network NETWORK --subnet SUBNET` (or set `LMGCP_VM_NETWORK` and `LMGCP_VM_SUBNET`). Use names, not URLs; the subnet must belong to that network in the VM's region. The default is the project's default network. Set `--labels key=value,other=value` (`LMGCP_VM_LABELS`) at creation; `lmgcp_` keys are reserved. SSH uses the VPC's existing firewall rules.
 
+To change a stopped VM between the kinds in place, use `--action convert --kind normal` (or `--kind spot` for the way back). Name, disk, network, and labels stay; the VM gets the recipe's creation marker if it had none, and a repeat is harmless. A running VM is refused: stop it first.
+
+To give an existing VM a newer startup script, for example a newer idle check, use `--action startup --startup-file FILE`. Only that metadata item changes; SSH keys and the rest stay. The script runs at the next boot, so stop and start the VM afterwards.
+
 Both VM kinds and their disks survive exit and sweep. Stopping can release the external IP; the boot disk continues to accrue charges. Delete the VM when finished to remove its boot disk. Hourly and monthly prices are estimates for us-central1 and exclude other charges, including external IPv4.
 
 Create with an existing recipe-owned name reports the VM without reconfiguring it. If an outcome is unknown, check `--action status` using the same project, zone, and name. Start, stop, and delete act only on a VM that the recipe made: one with the lmgcp keep and run labels and the recipe's creation marker. A Spot VM with the keep and run labels and no recipe marker counts too, because the recipe of v0.2.0 made its VMs that way. The mutation uses the checked VM's instance ID, not its reusable name. Any other VM is refused: without both labels, with another recipe marker, or a standard VM without the marker. If a VM was created but could not be read afterwards, the message says that its state is unknown; it does not say that the VM belongs to someone else.
