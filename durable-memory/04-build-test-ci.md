@@ -2,7 +2,7 @@
 
 ## Local Build & Verification Gate
 
-By user decision, **local build and `./test.sh` are the verification gate**; no CI runs.
+Run the local build and `./test.sh` before pushing: a push to `main` releases.
 
 ```bash
 # Stamp version (or pass explicit X.Y.Z), build binary, and regenerate embedded schema if signatures changed:
@@ -34,22 +34,21 @@ CGO_ENABLED=0 go build -o bin/lmgcp ./cmd/lmgcp
 6. All 40 `.lms` examples in `examples/*.lms` execute cleanly against the in-process fake GCP server, print `ok ...` and `estimated cost: $0.00xx` (or `$0.00`), write `build/evidence/live-cost-<example>.json`, and produce valid PNGs (`89504e47` magic bytes) in `docs/images/`.
 7. All 40 `lmcloud` OpenTofu equivalents in `compare/<example>/` (`main.tf` + `<example>.lms`), `compare/RESULTS.md`, and `./compare/run.sh 04_gcs_bucket_lifecycle_ephemeral` pass.
 
-## Release (local, the normal way)
+## Release (the `ci` workflow, the normal way)
 
-Releases are built and tested on the release machine, not in CI (owner, 2026-12-31). The `ci` workflow is disabled and stays disabled.
+The repository is public and its CI stays switched on (owner, 2026-12-31). `.github/workflows/ci.yml` builds and tests natively on five runners and publishes the release with `SHA256SUMS`.
 
-1. Set `VERSION` and `cmd/lmgcp/VERSION`, add a `## vX.Y.Z` section to `CHANGELOG.md`, and push to `main`.
-2. `scripts/release-local.sh [REF]` builds the five files from a clean worktree of REF with the workflow's flags and names, vets each target, checks the macOS arm64 ad-hoc signature, runs `go test ./...` and `./test.sh` on linux-x64, and writes `SHA256SUMS`. Files go to `~/.cache/lmgcp-release/vX.Y.Z/dist`. It needs Go, `lmscript` and `gh`.
-3. `scripts/release-local.sh --publish [REF]` does the same, then tags, pushes the tag and creates the GitHub release with the changelog section as notes. It refuses an existing release.
-4. Check as a user: download into an empty directory, `sha256sum -c SHA256SUMS`, `--version`, `gcp describe compute instances.insert`, and a `gcp --dry-run call`.
+- A push to `main` releases `v<MAJOR.MINOR of VERSION>.<run number>`. To start a new minor version, change `VERSION` and `cmd/lmgcp/VERSION` and add a `CHANGELOG.md` section.
+- `gh workflow run ci --ref vX.Y.Z` releases exactly that tag's version. A tag push alone starts nothing, and a dispatch on a branch releases nothing.
+- A full run takes close to two hours. A newer push to `main` cancels the one in progress.
 
-The script runs only linux-x64. It runs `--version` for linux-arm64 if `qemu-aarch64-static` is installed. macOS and Windows files are cross-compiled and not run; say so in the release report, or run them on such a machine.
+After a release, check as a user: download into an empty directory, `sha256sum -c SHA256SUMS`, `--version`, `gcp describe compute instances.insert`, and a `gcp --dry-run call`.
 
-For v0.2.0, linux-arm64 also passed the Go tests of `operations`, `safety`, `host` and `gcp` under qemu in a container.
+### `scripts/release-local.sh`: for testing, and for an emergency
 
-## The disabled workflow (`.github/workflows/ci.yml`)
+`scripts/release-local.sh [REF]` builds the five files from a clean worktree with the workflow's flags and names, vets each target, checks the macOS arm64 ad-hoc signature, runs `go test ./...` and `./test.sh` on linux-x64, and writes `SHA256SUMS` under `~/.cache/lmgcp-release/vX.Y.Z/dist`. It needs Go, `lmscript` and `gh`. It runs only linux-x64 (and `--version` of linux-arm64 where `qemu-aarch64-static` is installed), so macOS and Windows files are not run.
 
-Kept for reference. If enabled, a push to `main` releases `v<MAJOR.MINOR of VERSION>.<run number>`, a manual dispatch on a `v*` tag releases that version, and a tag push alone starts nothing. It builds natively on five runners and runs `./test.sh` on each, which the local release does not.
+Use `--publish` only when the workflow cannot make the release. It tags `vX.Y.Z` from REF's `VERSION` and refuses an existing release. v0.2.0 was published this way.
 
 ## Versions Released
 

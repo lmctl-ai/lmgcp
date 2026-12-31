@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The normal release: build and test here, no CI.
+# For testing, and for an emergency. The normal release is the ci workflow (.github/workflows/ci.yml).
 #   scripts/release-local.sh [REF]             build, test and checksum REF (default HEAD)
 #   scripts/release-local.sh --publish [REF]   the same, then tag, push the tag and create the GitHub release
 # The version is REF's VERSION file and the notes are its CHANGELOG.md section. Files are left in
