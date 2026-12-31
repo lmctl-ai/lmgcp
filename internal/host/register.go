@@ -243,6 +243,11 @@ func Register(reg *lmcode.Registry, h *Host) error {
 	}); err != nil {
 		return err
 	}
+	if err := mPreview("Gcp", "compute_create_spot_vm", []string{"string", "string", "string", "string", "int", "string", "string", "string"}, "ComputeInstance", func(self any, a []lmcode.Value) (lmcode.Value, error) {
+		return lmcode.Obj("ComputeInstance", self.(*Host).ComputeCreateSpotVM(a[0].Str, a[1].Str, a[2].Str, a[3].Str, a[4].Int, a[5].Str, a[6].Str, a[7].Str)), nil
+	}); err != nil {
+		return err
+	}
 	if err := m("Gcp", "compute_set_instance_labels", []string{"string", "string", "StrMap"}, "bool", func(self any, a []lmcode.Value) (lmcode.Value, error) {
 		return lmcode.Bool(self.(*Host).ComputeSetInstanceLabels(a[0].Str, a[1].Str, extractStrMap(a[2]))), nil
 	}); err != nil {
@@ -297,6 +302,11 @@ func Register(reg *lmcode.Registry, h *Host) error {
 	}
 	if err := mSnapshot("ComputeInstance", "external_ip", nil, "string", func(s any, _ []lmcode.Value) (lmcode.Value, error) {
 		return lmcode.Str(s.(*ComputeInstance).ExternalIPVal), nil
+	}); err != nil {
+		return err
+	}
+	if err := mSnapshot("ComputeInstance", "provisioning_model", nil, "string", func(s any, _ []lmcode.Value) (lmcode.Value, error) {
+		return lmcode.Str(s.(*ComputeInstance).ProvisioningModelVal), nil
 	}); err != nil {
 		return err
 	}

@@ -18,6 +18,8 @@ const (
 	PrefixUnderscore         = "lmgcp_"
 	PrefixHyphen             = "lmgcp-"
 	TestLabelKey             = "lmgcp_test"
+	KeepLabelKey             = "lmgcp_keep"
+	KeepReason               = "kept Compute Engine instance"
 	CreatedAtKey             = "lmgcp_created_at"
 	DefaultExampleCostCapUSD = 0.05
 	HardRunCostCeilingUSD    = 0.25
@@ -207,13 +209,15 @@ func LookupPrice(kind, subtype string) PriceQuote {
 
 // CostItem records a billable resource or write operation in the run's cost ledger.
 type CostItem struct {
-	Kind         string  `json:"kind"`
-	Subtype      string  `json:"subtype,omitempty"`
-	Name         string  `json:"name"`
-	UnitPriceUSD float64 `json:"unit_price_usd"`
-	MinutesAlive int64   `json:"minutes_alive"`
-	Requests     int64   `json:"requests"`
-	CostUSD      float64 `json:"cost_usd"`
+	Kind           string  `json:"kind"`
+	Subtype        string  `json:"subtype,omitempty"`
+	Name           string  `json:"name"`
+	UnitPriceUSD   float64 `json:"unit_price_usd"`
+	MinutesAlive   int64   `json:"minutes_alive"`
+	Requests       int64   `json:"requests"`
+	CostUSD        float64 `json:"cost_usd"`
+	SpotHourlyUSD  float64 `json:"estimated_spot_hourly_usd,omitempty"`
+	DiskMonthlyUSD float64 `json:"estimated_disk_monthly_usd,omitempty"`
 }
 
 // LedgerEntry records a resource created during the current host run.
@@ -293,32 +297,39 @@ func (l *RunLedger) EstimatedCostUSD() float64 {
 // ChargeResource verifies that creating/mutating the resource will not exceed the run's cost cap
 // (default $0.05, hard ceiling $0.25) and records the cost item in the ledger.
 func (l *RunLedger) ChargeResource(kind, subtype, name string, requests int64) error {
+	q := LookupPrice(kind, subtype)
+	return l.charge(CostItem{
+		Kind: kind, Subtype: subtype, Name: name, UnitPriceUSD: q.UnitPriceUSD,
+		MinutesAlive: q.DefaultMinutes, Requests: max(1, requests), CostUSD: q.EstimatedUSD,
+	})
+}
+
+// ChargeSpotVM estimates five minutes of compute and boot disk for the run cap.
+// The recurring estimates are reported separately because the VM is retained.
+func (l *RunLedger) ChargeSpotVM(machineType, name string, hourlyUSD float64, diskGB int64) error {
+	const minutes = 5
+	const hoursPerMonth = 730
+	diskMonthlyUSD := 0.10 * float64(diskGB)
+	return l.charge(CostItem{
+		Kind: "compute_spot_vm", Subtype: machineType, Name: name, UnitPriceUSD: hourlyUSD,
+		MinutesAlive: minutes, Requests: 1,
+		CostUSD:       round6((hourlyUSD + diskMonthlyUSD/hoursPerMonth) * minutes / 60),
+		SpotHourlyUSD: hourlyUSD, DiskMonthlyUSD: diskMonthlyUSD,
+	})
+}
+
+func (l *RunLedger) charge(item CostItem) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	q := LookupPrice(kind, subtype)
-	if requests <= 0 {
-		requests = 1
-	}
-	nextTotal := round6(l.totalCostUSD + q.EstimatedUSD)
-	effectiveCap := l.costCapUSD
-	if effectiveCap > HardRunCostCeilingUSD {
-		effectiveCap = HardRunCostCeilingUSD
-	}
+	nextTotal := round6(l.totalCostUSD + item.CostUSD)
+	effectiveCap := min(l.costCapUSD, HardRunCostCeilingUSD)
 	if nextTotal > effectiveCap+1e-9 {
 		return fmt.Errorf("safety policy violation: cost cap exceeded creating %s %q ($%.4f would bring run estimate to $%.4f, exceeding cap $%.4f; hard ceiling $%.2f)",
-			kind, name, q.EstimatedUSD, nextTotal, effectiveCap, HardRunCostCeilingUSD)
+			item.Kind, item.Name, item.CostUSD, nextTotal, effectiveCap, HardRunCostCeilingUSD)
 	}
 	l.totalCostUSD = nextTotal
-	l.totalRequests += requests
-	l.costItems = append(l.costItems, CostItem{
-		Kind:         kind,
-		Subtype:      subtype,
-		Name:         name,
-		UnitPriceUSD: q.UnitPriceUSD,
-		MinutesAlive: q.DefaultMinutes,
-		Requests:     requests,
-		CostUSD:      q.EstimatedUSD,
-	})
+	l.totalRequests += item.Requests
+	l.costItems = append(l.costItems, item)
 	return nil
 }
 
@@ -339,8 +350,15 @@ func (l *RunLedger) FormatCostReport() string {
 	if l.costCapUSD < 0.01 {
 		capStr = fmt.Sprintf("$%.4f", l.costCapUSD)
 	}
-	return fmt.Sprintf("estimated cost: $%.4f (resources=%d, minutes_alive=%d, requests=%d, cap=%s)",
+	report := fmt.Sprintf("estimated cost: $%.4f (resources=%d, minutes_alive=%d, requests=%d, cap=%s)",
 		l.totalCostUSD, len(l.costItems), maxMin, l.totalRequests, capStr)
+	for _, item := range l.costItems {
+		if item.Kind == "compute_spot_vm" {
+			report += fmt.Sprintf("\n%s recurring estimate (us-central1): Spot $%.4f/hour, pd-balanced disk $%.2f/month",
+				item.Name, item.SpotHourlyUSD, item.DiskMonthlyUSD)
+		}
+	}
+	return report
 }
 
 // CostEvidenceJSON serializes the run's cost ledger and teardown state as JSON evidence.
@@ -635,6 +653,14 @@ func (l *RunLedger) Owns(kind, name string) bool {
 		}
 	}
 	return false
+}
+
+// OwnsAt reports whether the current run recorded the resource in this location.
+func (l *RunLedger) OwnsAt(kind, location, name string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	e, ok := l.byKey[(LedgerEntry{Kind: kind, Location: location, Name: name}).Key()]
+	return ok && e.State != "pending"
 }
 
 // ValidateModifyOrDelete enforces Safety Rules 2, 3, and 4:

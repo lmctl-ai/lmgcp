@@ -357,6 +357,12 @@
             "returns": "string"
           }
         ],
+        "provisioning_model": [
+          {
+            "params": [],
+            "returns": "string"
+          }
+        ],
         "service_account": [
           {
             "params": [],
@@ -636,6 +642,21 @@
           {
             "params": [
               "string",
+              "string",
+              "string",
+              "string"
+            ],
+            "returns": "ComputeInstance"
+          }
+        ],
+        "compute_create_spot_vm": [
+          {
+            "params": [
+              "string",
+              "string",
+              "string",
+              "string",
+              "int",
               "string",
               "string",
               "string"

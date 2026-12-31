@@ -97,6 +97,11 @@ type pubsubMsg struct {
 	Attributes map[string]string
 }
 
+type zoneOperation struct {
+	result *compute.Operation
+	apply  func()
+}
+
 // Server is an in-process fake Google Cloud REST server consumed by google.golang.org/api clients.
 type Server struct {
 	mu       sync.RWMutex
@@ -109,6 +114,9 @@ type Server struct {
 	subnets           map[string]*compute.Subnetwork
 	firewalls         map[string]*compute.Firewall
 	instances         map[string]*compute.Instance
+	zoneOps           map[string]*zoneOperation
+	zoneOpSeq         int64
+	nextZoneOpError   map[string]string
 	disks             map[string]*compute.Disk
 	buckets           map[string]*storage.Bucket
 	bucketStats       map[string]bucketStat
@@ -160,6 +168,8 @@ func NewServer() (*Server, error) {
 		subnets:           make(map[string]*compute.Subnetwork),
 		firewalls:         make(map[string]*compute.Firewall),
 		instances:         make(map[string]*compute.Instance),
+		zoneOps:           make(map[string]*zoneOperation),
+		nextZoneOpError:   make(map[string]string),
 		disks:             make(map[string]*compute.Disk),
 		buckets:           make(map[string]*storage.Bucket),
 		bucketStats:       make(map[string]bucketStat),
@@ -471,6 +481,19 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 	if len(parts) >= 5 && parts[2] == "zones" {
 		zone := parts[3]
 		kind := parts[4]
+		if kind == "operations" && len(parts) == 7 && parts[6] == "wait" && r.Method == http.MethodPost {
+			op, ok := s.zoneOps[zone+"/"+parts[5]]
+			if !ok {
+				writeNotFound(w, "zone operation not found")
+				return
+			}
+			if op.apply != nil {
+				op.apply()
+				op.apply = nil
+			}
+			writeJSON(w, http.StatusOK, op.result)
+			return
+		}
 		if kind == "disks" && len(parts) == 5 && r.Method == http.MethodGet {
 			var keys []string
 			for k, d := range s.disks {
@@ -509,6 +532,11 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 						writeErr(w, http.StatusBadRequest, err.Error())
 						return
 					}
+					key := zone + "/" + inst.Name
+					if _, exists := s.instances[key]; exists {
+						writeErr(w, http.StatusConflict, "instance already exists")
+						return
+					}
 					inst.Zone = zone
 					if inst.Status == "" {
 						inst.Status = "RUNNING"
@@ -527,15 +555,19 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 					if inst.ShieldedInstanceConfig == nil {
 						inst.ShieldedInstanceConfig = &compute.ShieldedInstanceConfig{EnableVtpm: true}
 					}
-					s.instances[zone+"/"+inst.Name] = &inst
-					s.disks[zone+"/"+inst.Name+"-boot"] = &compute.Disk{
-						Name:   inst.Name + "-boot",
-						Zone:   zone,
-						SizeGb: 20,
-						Status: "READY",
-						Type:   "pd-balanced",
+					diskType := "pd-balanced"
+					if disk := inst.Disks[0]; disk.InitializeParams != nil {
+						disk.DiskSizeGb = disk.InitializeParams.DiskSizeGb
+						diskType = disk.InitializeParams.DiskType
 					}
-					writeJSON(w, http.StatusOK, &compute.Operation{Name: "op-inst-insert", Status: "DONE"})
+					s.startZoneOperation(w, zone, "insert", func() {
+						setFakeInstanceIPs(&inst)
+						s.instances[key] = &inst
+						s.disks[key+"-boot"] = &compute.Disk{
+							Name: inst.Name + "-boot", Zone: zone,
+							SizeGb: inst.Disks[0].DiskSizeGb, Status: "READY", Type: diskType,
+						}
+					})
 					return
 				}
 			} else if len(parts) == 6 {
@@ -551,12 +583,17 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 					return
 				}
 				if r.Method == http.MethodDelete {
-					delete(s.instances, key)
-					delete(s.disks, key+"-boot")
-					writeJSON(w, http.StatusOK, &compute.Operation{Name: "op-inst-del", Status: "DONE"})
+					if _, exists := s.instances[key]; !exists {
+						writeNotFound(w, "instance not found: "+key)
+						return
+					}
+					s.startZoneOperation(w, zone, "delete", func() {
+						delete(s.instances, key)
+						delete(s.disks, key+"-boot")
+					})
 					return
 				}
-			} else if len(parts) == 7 {
+			} else if len(parts) == 7 && r.Method == http.MethodPost {
 				name := parts[5]
 				action := parts[6]
 				key := zone + "/" + name
@@ -565,22 +602,70 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 					writeNotFound(w, "instance not found: "+key)
 					return
 				}
+				var apply func()
 				switch action {
-				case "stop":
-					inst.Status = "TERMINATED"
-				case "start":
-					inst.Status = "RUNNING"
+				case "stop", "start":
+					apply = func() {
+						inst.Status = "TERMINATED"
+						if action == "start" {
+							inst.Status = "RUNNING"
+						}
+						setFakeInstanceIPs(inst)
+					}
 				case "setLabels":
 					var req compute.InstancesSetLabelsRequest
-					_ = json.NewDecoder(r.Body).Decode(&req)
-					inst.Labels = req.Labels
+					if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+						writeErr(w, http.StatusBadRequest, err.Error())
+						return
+					}
+					apply = func() { inst.Labels = req.Labels }
+				default:
+					writeNotFound(w, "unsupported instance action")
+					return
 				}
-				writeJSON(w, http.StatusOK, &compute.Operation{Name: "op-inst-" + action, Status: "DONE"})
+				s.startZoneOperation(w, zone, action, apply)
 				return
 			}
 		}
 	}
 	writeErr(w, http.StatusNotFound, "unhandled compute route: "+sub)
+}
+
+func setFakeInstanceIPs(inst *compute.Instance) {
+	for _, nic := range inst.NetworkInterfaces {
+		if nic.NetworkIP == "" {
+			nic.NetworkIP = "10.128.0.2"
+		}
+		for _, access := range nic.AccessConfigs {
+			if inst.Status == "TERMINATED" {
+				access.NatIP = ""
+			} else {
+				access.NatIP = "192.0.2.10"
+			}
+		}
+	}
+}
+
+// FailNextInstanceOperation scripts a terminal operation error for one action.
+func (s *Server) FailNextInstanceOperation(action, code string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nextZoneOpError[action] = code
+}
+
+func (s *Server) startZoneOperation(w http.ResponseWriter, zone, action string, apply func()) {
+	s.zoneOpSeq++
+	name := fmt.Sprintf("op-inst-%d", s.zoneOpSeq)
+	result := &compute.Operation{Name: name, Status: "DONE"}
+	if code, fail := s.nextZoneOpError[action]; fail {
+		delete(s.nextZoneOpError, action)
+		result.Error = &compute.OperationError{Errors: []*compute.OperationErrorErrors{{
+			Code: code, Message: "simulated instance operation failure",
+		}}}
+		apply = nil
+	}
+	s.zoneOps[zone+"/"+name] = &zoneOperation{result: result, apply: apply}
+	writeJSON(w, http.StatusOK, &compute.Operation{Name: name, Status: "PENDING"})
 }
 
 // --- Cloud Storage (GCS) handlers ---

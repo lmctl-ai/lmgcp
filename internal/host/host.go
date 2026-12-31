@@ -296,7 +296,8 @@ func (h *Host) LoadRecoveryForce(path string, force bool) error {
 }
 
 func (h *Host) beginResource(kind, location, name string) bool {
-	if h.ledger.Owns(kind, name) {
+	if (kind == "compute_instance" && h.ledger.OwnsAt(kind, location, name)) ||
+		(kind != "compute_instance" && h.ledger.Owns(kind, name)) {
 		return true
 	}
 	if err := h.ledger.Begin(kind, location, name); err != nil {
@@ -574,11 +575,13 @@ func (h *Host) WriteCostEvidence(exampleName, path string) bool {
 	return true
 }
 
-// CleanupLedger deletes all resources recorded in the current run's ledger in reverse order.
+// CleanupLedger deletes non-retained resources in reverse creation order.
 func (h *Host) CleanupLedger() int64 {
 	if h.ledger.Retention() {
 		for _, e := range h.ledger.Snapshot() {
-			h.ledger.RetainRecord(e.Kind, e.Location, e.Name, "retention policy")
+			if e.Reason != safety.KeepReason {
+				h.ledger.RetainRecord(e.Kind, e.Location, e.Name, "retention policy")
+			}
 		}
 		return 0
 	}
@@ -586,6 +589,9 @@ func (h *Host) CleanupLedger() int64 {
 	var deleted int64
 	for i := len(snap) - 1; i >= 0; i-- {
 		e := snap[i]
+		if e.Reason == safety.KeepReason {
+			continue
+		}
 		ok, reason := h.deleteResource(e)
 		if ok {
 			if h.ledger.Owns(e.Kind, e.Name) {
@@ -617,7 +623,19 @@ func (h *Host) SeedDemoAge(kind, name string, ageHours int64) bool {
 func (h *Host) deleteResource(e safety.LedgerEntry) (bool, string) {
 	switch e.Kind {
 	case "compute_instance":
-		return deletionResult(h.ComputeDeleteInstance(e.Location, e.Name), h.absentError(), h.LastError())
+		// Read the provider before automatic deletion, including recovery of
+		// intents written before a create could be confirmed.
+		vm := h.ComputeGetInstance(e.Location, e.Name)
+		if h.LastError() != "" {
+			return deletionResult(false, h.absentError(), h.LastError())
+		}
+		if vm.LabelsVal[safety.KeepLabelKey] == "true" {
+			return false, safety.KeepReason
+		}
+		if vm.LabelsVal[safety.TestLabelKey] != e.RunID {
+			return false, "ownership label mismatch"
+		}
+		return deletionResult(h.deleteComputeInstance(e.Location, e.Name), h.absentError(), h.LastError())
 	case "firewall":
 		return deletionResult(h.NetworkDeleteFirewall(e.Name), h.absentError(), h.LastError())
 	case "subnet":
@@ -729,7 +747,7 @@ func (h *Host) sweepCandidates(maxAgeHours int64) []safety.LedgerEntry {
 	snap := h.ledger.Snapshot()
 	candidates := make([]safety.LedgerEntry, 0, len(snap))
 	for _, e := range snap {
-		if !safety.HasSafePrefix(e.Name) {
+		if e.Reason == safety.KeepReason || !safety.HasSafePrefix(e.Name) {
 			continue
 		}
 		if h.resourceAgeHours(e) >= maxAgeHours {
@@ -859,6 +877,10 @@ func toComputeInstance(inst *compute.Instance) *ComputeInstance {
 	if len(inst.ServiceAccounts) > 0 {
 		sa = inst.ServiceAccounts[0].Email
 	}
+	provisioningModel := "STANDARD"
+	if inst.Scheduling != nil && inst.Scheduling.ProvisioningModel != "" {
+		provisioningModel = inst.Scheduling.ProvisioningModel
+	}
 	var vtpm bool
 	if inst.ShieldedInstanceConfig != nil {
 		vtpm = inst.ShieldedInstanceConfig.EnableVtpm
@@ -876,6 +898,7 @@ func toComputeInstance(inst *compute.Instance) *ComputeInstance {
 		NetworkVal:            netName,
 		InternalIPVal:         intIP,
 		ExternalIPVal:         extIP,
+		ProvisioningModelVal:  provisioningModel,
 		CPUPlatformVal:        inst.CpuPlatform,
 		DiskGBVal:             diskGB,
 		VCPUsVal:              vcpus,
@@ -970,12 +993,9 @@ func (h *Host) ComputeCreateInstance(zone, name, machineType, imageFamily string
 		},
 		ShieldedInstanceConfig: &compute.ShieldedInstanceConfig{EnableVtpm: true},
 	}
-	if _, err := h.computeSvc.Instances.Insert(h.projectID, zone, req).Do(); err != nil {
-		h.fail(err)
-		return &ComputeInstance{NameVal: name, ZoneVal: zone, StatusVal: "ERROR", LabelsVal: map[string]string{}}
+	if !h.insertComputeInstance(zone, req) {
+		return failedComputeInstance(zone, name)
 	}
-	h.confirmResource("compute_instance", zone, name)
-	h.clearErr()
 	return h.ComputeGetInstance(zone, name)
 }
 
@@ -987,64 +1007,83 @@ func (h *Host) ComputeSetInstanceLabels(zone, name string, labels map[string]str
 		h.fail(err)
 		return false
 	}
-	enriched := h.ledger.EnrichLabels(labels, h.createdAt())
-	_, err := h.computeSvc.Instances.SetLabels(h.projectID, zone, name, &compute.InstancesSetLabelsRequest{
-		Labels: enriched,
-	}).Do()
+	if !h.ledger.OwnsAt("compute_instance", zone, name) {
+		h.fail(fmt.Errorf("safety policy violation: compute instance is not in this run's ledger for the requested zone"))
+		return false
+	}
+	inst, err := h.computeSvc.Instances.Get(h.projectID, zone, name).Do()
 	if err != nil {
 		h.fail(err)
 		return false
 	}
-	h.clearErr()
-	return true
+	enriched := h.ledger.EnrichLabels(labels, h.createdAt())
+	delete(enriched, safety.KeepLabelKey)
+	if inst.Labels[safety.KeepLabelKey] == "true" {
+		enriched[safety.KeepLabelKey] = "true"
+	}
+	op, err := h.computeSvc.Instances.SetLabels(h.projectID, zone, name, &compute.InstancesSetLabelsRequest{
+		Labels: enriched, LabelFingerprint: inst.LabelFingerprint,
+	}).Do()
+	return h.finishComputeOperation(zone, op, err)
+}
+
+func (h *Host) authorizeComputeMutation(zone, name string) bool {
+	if err := safety.ValidateResourcePrefix("compute_instance", name); err != nil {
+		h.fail(err)
+		return false
+	}
+	if h.ledger.OwnsAt("compute_instance", zone, name) {
+		return true
+	}
+	if spotName.MatchString(name) {
+		inst, err := h.computeSvc.Instances.Get(h.projectID, zone, name).Do()
+		if err != nil {
+			h.fail(err)
+			return false
+		}
+		if inst.Name == name && inst.Labels[safety.KeepLabelKey] == "true" {
+			return true
+		}
+	}
+	h.fail(fmt.Errorf("safety policy violation: compute instance %q is neither owned in this zone nor a kept lmgcp- instance", name))
+	return false
 }
 
 func (h *Host) ComputeStopInstance(zone, name string) bool {
 	if zone == "" {
 		zone = h.zone
 	}
-	if err := h.ledger.ValidateModifyOrDelete("compute_instance", name); err != nil {
-		h.fail(err)
+	if !h.authorizeComputeMutation(zone, name) {
 		return false
 	}
-	if _, err := h.computeSvc.Instances.Stop(h.projectID, zone, name).Do(); err != nil {
-		h.fail(err)
-		return false
-	}
-	h.clearErr()
-	return true
+	op, err := h.computeSvc.Instances.Stop(h.projectID, zone, name).Do()
+	return h.finishComputeOperation(zone, op, err)
 }
 
 func (h *Host) ComputeStartInstance(zone, name string) bool {
 	if zone == "" {
 		zone = h.zone
 	}
-	if err := h.ledger.ValidateModifyOrDelete("compute_instance", name); err != nil {
-		h.fail(err)
+	if !h.authorizeComputeMutation(zone, name) {
 		return false
 	}
-	if _, err := h.computeSvc.Instances.Start(h.projectID, zone, name).Do(); err != nil {
-		h.fail(err)
-		return false
-	}
-	h.clearErr()
-	return true
+	op, err := h.computeSvc.Instances.Start(h.projectID, zone, name).Do()
+	return h.finishComputeOperation(zone, op, err)
 }
 
 func (h *Host) ComputeDeleteInstance(zone, name string) bool {
 	if zone == "" {
 		zone = h.zone
 	}
-	if err := h.ledger.ValidateModifyOrDelete("compute_instance", name); err != nil {
-		h.fail(err)
-		return false
-	}
-	if _, err := h.computeSvc.Instances.Delete(h.projectID, zone, name).Do(); err != nil {
-		h.fail(err)
+	return h.authorizeComputeMutation(zone, name) && h.deleteComputeInstance(zone, name)
+}
+
+func (h *Host) deleteComputeInstance(zone, name string) bool {
+	op, err := h.computeSvc.Instances.Delete(h.projectID, zone, name).Do()
+	if !h.finishComputeOperation(zone, op, err) {
 		return false
 	}
 	h.ledger.Remove("compute_instance", zone, name)
-	h.clearErr()
 	return true
 }
 

@@ -20,14 +20,17 @@
 6. **Compute & SQL Shape Allowlists (`ValidateMachineType`, `ValidateSqlTier`)**:
    - Compute Engine VMs are restricted to `e2-micro`, `e2-small`, `e2-medium`, `f1-micro`, and `g1-small`.
    - Cloud SQL tiers are restricted to `db-f1-micro`, `db-g1-small`, and `db-custom-1-3840`.
+   - `compute_create_spot_vm` separately allows `e2-medium`, `e2-standard-2`, and `e2-standard-4` with a 10–100 GB boot disk.
+     It validates the SSH public key and refuses startup scripts containing recognized secrets.
    - GPU (`a2-*`, `g2-*`) and large instance shapes are rejected pre-flight.
 7. **`RunLedger` Ownership & LIFO Teardown (`ValidateModifyOrDelete`, `CleanupLedger`)**:
-   - Modifying or deleting any resource requires both the `lmgcp_` / `lmgcp-` prefix and membership in the current run's `RunLedger`. Pre-existing project resources cannot be modified or deleted.
-   - `gcp.cleanup_ledger()` deletes all ledger-recorded resources in reverse creation order (LIFO). Teardown also runs automatically on runtime error, watchdog exit, or `Host.Close()` when `autoCleanup` is active.
+   - Mutations normally require the `lmgcp_` / `lmgcp-` prefix and membership in the current run's `RunLedger`. Compute start, stop, and explicit delete can also act across runs when a fresh Compute Engine read reports `lmgcp_keep=true` and the name starts with `lmgcp-`.
+   - `gcp.cleanup_ledger()` tears down ledger-recorded resources in reverse creation order (LIFO), skipping retained Spot VMs. Teardown also runs automatically on runtime error, watchdog exit, or `Host.Close()` when `autoCleanup` is active.
    - IAM examples (`10` and `32`) are strictly read-only (`iam_list_service_accounts`, `iam_get_service_account`, `iam_list_bindings`); the host exposes no IAM mutation methods.
 8. **Orphan Sweeper (`--sweep`, `SweepDryRun`, `SweepDelete`)**:
-   - `./bin/lmgcp --sweep [--older-than-hours N] [--delete]` (and DSL methods `gcp.sweep_dry_run(hours)` / `gcp.sweep_delete(hours)`) lists (dry-run default) or deletes `lmgcp_` / `lmgcp-` ledger resources at least `N` hours old.
+   - `./bin/lmgcp --sweep [--older-than-hours N] [--delete]` (and DSL methods `gcp.sweep_dry_run(hours)` / `gcp.sweep_delete(hours)`) lists (dry-run default) or deletes `lmgcp_` / `lmgcp-` ledger resources at least `N` hours old, excluding retained Spot VMs.
 9. **Cost Ledger, Price Table & Per-Example Caps (`LookupPrice`, `ChargeResource`, `FormatCostReport`)**:
    - `internal/safety/safety.go` embeds a `us-central1` on-demand price table covering all 22 mutating resource kinds. Hosts and tests never call Cloud Billing or Cost Explorer APIs.
    - `ChargeResource` prices each resource before creation and refuses to create the next resource if cumulative cost would exceed the example's cap (`DefaultExampleCapUSD = $0.05`, configurable via `gcp.set_cost_cap_usd(cap)` up to `HardCostCeilingUSD = $0.25`).
    - Every example writes `build/evidence/live-cost-<example>.json` (`gcp.write_cost_evidence(...)`) and prints `estimated cost: $0.00xx (...)` (or `estimated cost: $0.00 (read-only; ...)` for read-only examples).
+   - For kept Spot VMs, the report also lists estimated hourly compute and monthly boot disk rates. The run cap applies to the five-minute estimate.

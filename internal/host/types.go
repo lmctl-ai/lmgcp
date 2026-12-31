@@ -13,6 +13,7 @@ type ComputeInstance struct {
 	NetworkVal            string
 	InternalIPVal         string
 	ExternalIPVal         string
+	ProvisioningModelVal  string
 	CPUPlatformVal        string
 	DiskGBVal             int64
 	VCPUsVal              int64

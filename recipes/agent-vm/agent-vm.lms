@@ -1,0 +1,66 @@
+# Manage a retained Compute Engine Spot VM using the lmgcp host on PATH.
+args = args_parse(ARGV, {
+  action: {type: "string", default: getenv("LMGCP_VM_ACTION", "status"), description: "create, status, start, stop, or delete"},
+  zone: {type: "string", default: getenv("LMGCP_ZONE", ""), description: "Compute Engine zone (defaults to the host zone)"},
+  name: {type: "string", default: getenv("LMGCP_VM_NAME", ""), description: "VM name beginning with lmgcp-"},
+  machine: {type: "string", default: getenv("LMGCP_VM_MACHINE", "e2-medium"), description: "Spot machine type"},
+  image: {type: "string", default: getenv("LMGCP_VM_IMAGE", "projects/ubuntu-os-cloud/global/images/family/ubuntu-2404-lts-amd64"), description: "boot image or family resource path"},
+  disk: {type: "string", default: getenv("LMGCP_VM_DISK_GB", "20"), description: "boot disk size in GB"},
+  "ssh-user": {type: "string", default: getenv("LMGCP_VM_SSH_USER", ""), description: "Linux login name"},
+  "ssh-key-file": {type: "string", default: getenv("LMGCP_VM_SSH_KEY_FILE", ""), description: "SSH public key file"},
+  "startup-file": {type: "string", default: getenv("LMGCP_VM_STARTUP_FILE", ""), description: "startup script file"}
+}, "agent-vm.lms --action create|status|start|stop|delete --name NAME [options]");
+if (args.help_requested) { println(args.help); exit(0); }
+o = args.values;
+assert(regex_test(o.action, "^(create|status|start|stop|delete)$"), "invalid --action");
+assert(o.name != "", "--name or LMGCP_VM_NAME is required");
+
+ssh_key = "";
+startup = "";
+if (o.action == "create") {
+  assert(regex_test(o.disk, "^(100|[1-9][0-9])$"), "--disk must be 10 to 100 GB");
+  assert(o["ssh-user"] != "" && o["ssh-key-file"] != "" && o["startup-file"] != "", "create requires --ssh-user, --ssh-key-file, and --startup-file");
+  ssh_key = trim(read_file(o["ssh-key-file"]));
+  startup = read_file(o["startup-file"]);
+}
+
+schema = load_schema(schema="../../schema/lmgcp.dsl.json");
+program = _lmcode_ schema;
+  fn report(vm: ComputeInstance) -> void {
+    lmcode_return_put("name", vm.name());
+    lmcode_return_put("status", vm.status());
+    lmcode_return_put("external_ip", vm.external_ip());
+    lmcode_return_put("provisioning_model", vm.provisioning_model());
+  }
+  let zone = ${o.zone};
+  let name = ${o.name};
+  let action = ${o.action};
+  if (action == "create") {
+    let vm = gcp.compute_create_spot_vm(zone, name, ${o.machine}, ${o.image}, str_to_int(${o.disk}), ${o["ssh-user"]}, ${ssh_key}, ${startup});
+    report(vm);
+    lmcode_return_put("cost", gcp.cost_report());
+  } else if (action == "delete") {
+    lmcode_return_put("deleted", gcp.compute_delete_instance(zone, name));
+  } else {
+    let ok = true;
+    if (action == "start") {
+      ok = gcp.compute_start_instance(zone, name);
+    } else if (action == "stop") {
+      ok = gcp.compute_stop_instance(zone, name);
+    }
+    if (ok) { report(gcp.compute_get_instance(zone, name)); }
+  }
+  lmcode_return_put("error", gcp.last_error());
+end _lmcode_
+
+reply = run_lmcode(program, {command: ["lmgcp", "--lmcode", "$DSLFILE"]});
+if (!reply.ok) { assert(false, reply.get("message", "lmgcp failed")); }
+result = reply.result;
+assert(result.error == "", result.error);
+if (o.action == "create") { println(result.cost); }
+if (o.action == "delete") {
+  println("deleted " + o.name);
+} else {
+  println(result.name + " " + result.status + " (" + result.provisioning_model + ")");
+  if (result.external_ip != "") { println("external IP " + result.external_ip); }
+}
