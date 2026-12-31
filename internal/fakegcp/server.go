@@ -115,6 +115,8 @@ type Server struct {
 	firewalls         map[string]*compute.Firewall
 	instances         map[string]*compute.Instance
 	zoneOps           map[string]*zoneOperation
+	zoneRequestOps    map[string]*zoneOperation
+	pendingInserts    map[string]bool
 	zoneOpSeq         int64
 	nextZoneOpError   map[string]string
 	disks             map[string]*compute.Disk
@@ -169,6 +171,8 @@ func NewServer() (*Server, error) {
 		firewalls:         make(map[string]*compute.Firewall),
 		instances:         make(map[string]*compute.Instance),
 		zoneOps:           make(map[string]*zoneOperation),
+		zoneRequestOps:    make(map[string]*zoneOperation),
+		pendingInserts:    make(map[string]bool),
 		nextZoneOpError:   make(map[string]string),
 		disks:             make(map[string]*compute.Disk),
 		buckets:           make(map[string]*storage.Bucket),
@@ -510,6 +514,22 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 			return
 		}
 		if kind == "instances" {
+			requestKey := ""
+			if id := r.URL.Query().Get("requestId"); id != "" {
+				requestKey = r.Method + ":" + r.URL.Path + ":" + id
+				if op := s.zoneRequestOps[requestKey]; op != nil {
+					status := op.result.Status
+					if op.apply != nil {
+						status = "PENDING"
+					}
+					if status == "DONE" {
+						writeJSON(w, http.StatusOK, op.result)
+					} else {
+						writeJSON(w, http.StatusOK, &compute.Operation{Name: op.result.Name, Status: status})
+					}
+					return
+				}
+			}
 			if len(parts) == 5 {
 				if r.Method == http.MethodGet {
 					var keys []string
@@ -533,7 +553,7 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 						return
 					}
 					key := zone + "/" + inst.Name
-					if _, exists := s.instances[key]; exists {
+					if _, exists := s.instances[key]; exists || s.pendingInserts[key] {
 						writeErr(w, http.StatusConflict, "instance already exists")
 						return
 					}
@@ -560,14 +580,17 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 						disk.DiskSizeGb = disk.InitializeParams.DiskSizeGb
 						diskType = disk.InitializeParams.DiskType
 					}
-					s.startZoneOperation(w, zone, "insert", func() {
+					if s.startZoneOperation(w, zone, "insert", requestKey, func() {
+						delete(s.pendingInserts, key)
 						setFakeInstanceIPs(&inst)
 						s.instances[key] = &inst
 						s.disks[key+"-boot"] = &compute.Disk{
 							Name: inst.Name + "-boot", Zone: zone,
 							SizeGb: inst.Disks[0].DiskSizeGb, Status: "READY", Type: diskType,
 						}
-					})
+					}) {
+						s.pendingInserts[key] = true
+					}
 					return
 				}
 			} else if len(parts) == 6 {
@@ -587,7 +610,7 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 						writeNotFound(w, "instance not found: "+key)
 						return
 					}
-					s.startZoneOperation(w, zone, "delete", func() {
+					s.startZoneOperation(w, zone, "delete", requestKey, func() {
 						delete(s.instances, key)
 						delete(s.disks, key+"-boot")
 					})
@@ -623,7 +646,7 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 					writeNotFound(w, "unsupported instance action")
 					return
 				}
-				s.startZoneOperation(w, zone, action, apply)
+				s.startZoneOperation(w, zone, action, requestKey, apply)
 				return
 			}
 		}
@@ -653,7 +676,7 @@ func (s *Server) FailNextInstanceOperation(action, code string) {
 	s.nextZoneOpError[action] = code
 }
 
-func (s *Server) startZoneOperation(w http.ResponseWriter, zone, action string, apply func()) {
+func (s *Server) startZoneOperation(w http.ResponseWriter, zone, action, requestKey string, apply func()) bool {
 	s.zoneOpSeq++
 	name := fmt.Sprintf("op-inst-%d", s.zoneOpSeq)
 	result := &compute.Operation{Name: name, Status: "DONE"}
@@ -664,8 +687,13 @@ func (s *Server) startZoneOperation(w http.ResponseWriter, zone, action string, 
 		}}}
 		apply = nil
 	}
-	s.zoneOps[zone+"/"+name] = &zoneOperation{result: result, apply: apply}
+	op := &zoneOperation{result: result, apply: apply}
+	s.zoneOps[zone+"/"+name] = op
+	if requestKey != "" {
+		s.zoneRequestOps[requestKey] = op
+	}
 	writeJSON(w, http.StatusOK, &compute.Operation{Name: name, Status: "PENDING"})
+	return apply != nil
 }
 
 // --- Cloud Storage (GCS) handlers ---

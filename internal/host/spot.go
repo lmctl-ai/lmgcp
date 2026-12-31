@@ -3,22 +3,25 @@
 package host
 
 import (
-	"context"
 	"fmt"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/lmctl-ai/lmgcp/internal/safety"
 	"golang.org/x/crypto/ssh"
 	"google.golang.org/api/compute/v1"
 )
 
+const spotExpansion = `\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\}|\([^()\r\n]*\))`
+
 var (
-	spotName    = regexp.MustCompile(`^lmgcp-[a-z0-9]([a-z0-9-]{0,55}[a-z0-9])?$`)
-	spotZone    = regexp.MustCompile(`^[a-z]+-[a-z0-9]+-[a-z]$`)
-	spotImage   = regexp.MustCompile(`^projects/[a-z0-9][a-z0-9-]*/global/images/(family/)?[a-z0-9][a-z0-9-]*$`)
-	spotSSHUser = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+	spotName             = regexp.MustCompile(`^lmgcp-[a-z0-9]([a-z0-9-]{0,55}[a-z0-9])?$`)
+	spotZone             = regexp.MustCompile(`^[a-z]+-[a-z0-9]+-[a-z]$`)
+	spotImage            = regexp.MustCompile(`^projects/[a-z0-9][a-z0-9-]*/global/images/(family/)?[a-z0-9][a-z0-9-]*$`)
+	spotSSHUser          = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
+	spotSecretAssignment = regexp.MustCompile(`(?:^|[[:space:];&|()])([A-Za-z_][A-Za-z0-9_]*)[ \t]*\+?=`)
+	spotVariableValue    = regexp.MustCompile(`^(?:` + spotExpansion + `|"` + spotExpansion + `")(?:[[:space:];&|)]|$)`)
+	spotSecretToken      = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]+`)
 )
 
 // Rough public us-central1 Spot rates in USD/hour. Spot prices can change.
@@ -35,6 +38,9 @@ func (h *Host) ComputeCreateSpotVM(zone, name, machineType, image string, diskGB
 	if err := validateSpotVM(zone, name, machineType, image, diskGB, sshUser, sshPublicKey, startupScript); err != nil {
 		h.fail(err)
 		return failedComputeInstance(zone, name)
+	}
+	if existing := h.existingComputeInstance(zone, name); existing != nil {
+		return existing
 	}
 	if err := h.ledger.ChargeSpotVM(machineType, name, spotHourlyUSD[machineType], diskGB); err != nil {
 		h.fail(err)
@@ -72,14 +78,7 @@ func (h *Host) ComputeCreateSpotVM(zone, name, machineType, image string, diskGB
 			{Key: "enable-oslogin", Value: new("false")},
 		}},
 	}
-	if !h.beginResource("compute_instance", zone, name) {
-		return failedComputeInstance(zone, name)
-	}
-	if !h.insertComputeInstance(zone, req) {
-		return failedComputeInstance(zone, name)
-	}
-	h.ledger.RetainRecord("compute_instance", zone, name, safety.KeepReason)
-	return h.ComputeGetInstance(zone, name)
+	return h.insertComputeInstance(zone, req)
 }
 
 func validateSpotVM(zone, name, machineType, image string, diskGB int64, sshUser, sshPublicKey, startupScript string) error {
@@ -96,9 +95,11 @@ func validateSpotVM(zone, name, machineType, image string, diskGB int64, sshUser
 		return fmt.Errorf("Spot VM disk size must be 10 to 100 GB")
 	case !spotSSHUser.MatchString(sshUser):
 		return fmt.Errorf("Spot VM SSH user must be a Unix username")
-	case strings.ContainsAny(sshPublicKey, "\r\n\x00"):
-		return fmt.Errorf("Spot VM SSH public key must be one line")
-	case safety.RedactSecrets(startupScript) != startupScript:
+	case strings.TrimSpace(sshPublicKey) != sshPublicKey || strings.ContainsAny(sshPublicKey, "\r\n\x00"):
+		return fmt.Errorf("Spot VM SSH public key must be one line without surrounding whitespace")
+	case len(startupScript) > 256*1024:
+		return fmt.Errorf("Spot VM startup script exceeds 256 KiB")
+	case safety.RedactSecrets(startupScript) != startupScript || spotSecretToken.MatchString(startupScript) || spotLiteralSecret(startupScript):
 		return fmt.Errorf("Spot VM startup script contains a recognized secret")
 	}
 	fields := strings.Fields(sshPublicKey)
@@ -109,83 +110,23 @@ func validateSpotVM(zone, name, machineType, image string, diskGB int64, sshUser
 	return nil
 }
 
+// Startup scripts can reference environment variables. Reject inline values for
+// names commonly used for credentials, including quoted shell assignments.
+func spotLiteralSecret(script string) bool {
+	for _, loc := range spotSecretAssignment.FindAllStringSubmatchIndex(script, -1) {
+		name := strings.ToUpper(script[loc[2]:loc[3]])
+		if !strings.HasSuffix(name, "_KEY") && !strings.HasSuffix(name, "_TOKEN") &&
+			!strings.HasSuffix(name, "_SECRET") && !strings.HasSuffix(name, "PASSWORD") {
+			continue
+		}
+		value := strings.TrimLeft(script[loc[1]:], " \t")
+		if value != "" && !strings.ContainsRune("\r\n;|&)", rune(value[0])) && !spotVariableValue.MatchString(value) {
+			return true
+		}
+	}
+	return false
+}
+
 func failedComputeInstance(zone, name string) *ComputeInstance {
 	return &ComputeInstance{NameVal: name, ZoneVal: zone, StatusVal: "ERROR", LabelsVal: map[string]string{}}
-}
-
-func (h *Host) insertComputeInstance(zone string, req *compute.Instance) bool {
-	op, err := h.computeSvc.Instances.Insert(h.projectID, zone, req).Do()
-	if err != nil {
-		h.fail(err)
-	}
-	h.mu.Lock()
-	// A wait failure does not imply that the create failed. Keep ambiguous
-	// intents in the journal and disassociate them from later HTTP errors.
-	if h.pendingKind == "compute_instance" && h.pendingLoc == zone && h.pendingName == req.Name {
-		h.pendingKind, h.pendingLoc, h.pendingName = "", "", ""
-	}
-	h.mu.Unlock()
-	if err != nil {
-		return false
-	}
-	op, err = h.waitComputeOperation(zone, op)
-	if err != nil {
-		h.fail(err)
-		return false
-	}
-	if err := computeOperationError(op); err != nil {
-		h.fail(err)
-		h.ledger.FailIntent("compute_instance", zone, req.Name, h.LastError())
-		return false
-	}
-	h.confirmResource("compute_instance", zone, req.Name)
-	return true
-}
-
-func (h *Host) finishComputeOperation(zone string, op *compute.Operation, err error) bool {
-	if err == nil {
-		op, err = h.waitComputeOperation(zone, op)
-	}
-	if err == nil {
-		err = computeOperationError(op)
-	}
-	h.fail(err)
-	return err == nil
-}
-
-func (h *Host) waitComputeOperation(zone string, op *compute.Operation) (*compute.Operation, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	for op != nil && op.Status != "DONE" && op.Name != "" {
-		var err error
-		op, err = h.computeSvc.ZoneOperations.Wait(h.projectID, zone, op.Name).Context(ctx).Do()
-		if err != nil {
-			return nil, fmt.Errorf("wait for Compute Engine zone operation: %w", err)
-		}
-		if op.Status != "DONE" {
-			select {
-			case <-ctx.Done():
-				return nil, fmt.Errorf("wait for Compute Engine zone operation: %w", ctx.Err())
-			case <-time.After(time.Second):
-			}
-		}
-	}
-	if op == nil || op.Status != "DONE" {
-		return nil, fmt.Errorf("Compute Engine returned an incomplete zone operation without a name")
-	}
-	return op, nil
-}
-
-func computeOperationError(op *compute.Operation) error {
-	if op.Error != nil && len(op.Error.Errors) > 0 {
-		var details []string
-		for _, e := range op.Error.Errors {
-			details = append(details, e.Code+": "+e.Message)
-		}
-		return fmt.Errorf("Compute Engine operation %s failed: %s", op.Name, strings.Join(details, "; "))
-	}
-	if op.HttpErrorStatusCode != 0 {
-		return fmt.Errorf("Compute Engine operation %s failed (HTTP %d): %s", op.Name, op.HttpErrorStatusCode, op.HttpErrorMessage)
-	}
-	return nil
 }

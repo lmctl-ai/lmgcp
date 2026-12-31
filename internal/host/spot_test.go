@@ -173,6 +173,14 @@ func TestSpotVMRefusals(t *testing.T) {
 		{testSpotName, "e2-medium", "worker:other", key, "", 20, "SSH user"},
 		{testSpotName, "e2-medium", "worker", "invalid", "", 20, "SSH public key"},
 		{testSpotName, "e2-medium", "worker", key + "\n" + key, "", 20, "one line"},
+		{testSpotName, "e2-medium", "worker", " " + key, "", 20, "surrounding whitespace"},
+		{testSpotName, "e2-medium", "worker", key + " ", "", 20, "surrounding whitespace"},
+		{testSpotName, "e2-medium", "worker", key, strings.Repeat("é", 128*1024+1), 20, "256 KiB"},
+		{testSpotName, "e2-medium", "worker", key, "export API_KEY='synthetic fixture'", 20, "recognized secret"},
+		{testSpotName, "e2-medium", "worker", key, "X=1; DEPLOY_TOKEN=synthetic", 20, "recognized secret"},
+		{testSpotName, "e2-medium", "worker", key, "DEPLOY_SECRET=\"synthetic fixture\"", 20, "recognized secret"},
+		{testSpotName, "e2-medium", "worker", key, "DB_PASSWORD='synthetic fixture'", 20, "recognized secret"},
+		{testSpotName, "e2-medium", "worker", key, "echo sk-" + "synthetic-fixture", 20, "recognized secret"},
 		{testSpotName, "e2-medium", "worker", "no-pty " + key, "", 20, "without options"},
 		{testSpotName, "e2-medium", "worker", key, "password=synthetic", 20, "recognized secret"},
 	} {
@@ -192,6 +200,19 @@ func TestSpotVMRefusals(t *testing.T) {
 	}
 	if vm := h.ComputeGetInstance(testSpotZone, testSpotName); vm.StatusVal != "NOT_FOUND" {
 		t.Fatal("refused VM was created")
+	}
+}
+
+func TestSpotStartupAllowsRuntimeValues(t *testing.T) {
+	key := spotTestPublicKey(t)
+	for _, startup := range []string{
+		"export APP_KEY=\"$RUNTIME_VALUE\"",
+		"export APP_TOKEN=$(cat \"$TOKEN_FILE\")",
+		strings.Repeat("x", 256*1024),
+	} {
+		if err := validateSpotVM(testSpotZone, testSpotName, "e2-medium", testSpotImage, 20, "worker", key, startup); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -236,20 +257,20 @@ func TestKeptSpotVMAcrossRunsAndSweep(t *testing.T) {
 	if vm := later.ComputeGetInstance(testSpotZone, testSpotName); vm.StatusVal != "TERMINATED" || vm.ExternalIPVal != "" {
 		t.Fatalf("unexpected stopped VM: %#v", vm)
 	}
-	// Simulate an administrator removing the label between separate actions.
-	setKeepLabel := func(value string) {
+	// Simulate an administrator changing labels between separate actions.
+	setKeepLabel := func(value, run string) {
 		t.Helper()
-		op, err := later.computeSvc.Instances.SetLabels(later.projectID, testSpotZone, testSpotName,
-			&compute.InstancesSetLabelsRequest{Labels: map[string]string{safety.KeepLabelKey: value}}).Do()
-		if !later.finishComputeOperation(testSpotZone, op, err) {
-			t.Fatal(later.LastError())
-		}
+		setSpotTestLabels(t, later, testSpotName, map[string]string{safety.KeepLabelKey: value, safety.TestLabelKey: run})
 	}
-	setKeepLabel("false")
+	setKeepLabel("false", first.RunID())
 	if later.ComputeStartInstance(testSpotZone, testSpotName) {
-		t.Fatal("cross-run start used stale authorization")
+		t.Fatal("cross-run start used stale keep authorization")
 	}
-	setKeepLabel("true")
+	setKeepLabel("true", "")
+	if later.ComputeStartInstance(testSpotZone, testSpotName) {
+		t.Fatal("cross-run start allowed for a Spot VM without a run label")
+	}
+	setKeepLabel("true", first.RunID())
 	if !later.ComputeStartInstance(testSpotZone, testSpotName) {
 		t.Fatal(later.LastError())
 	}
@@ -272,18 +293,23 @@ func TestKeptSpotVMAcrossRunsAndSweep(t *testing.T) {
 		later.ComputeGetInstance(testSpotZone, "lmgcp-unkept").LabelsVal[safety.KeepLabelKey] == "true" {
 		t.Fatal("generic label setter allowed promotion to kept VM")
 	}
-	for _, name := range []string{"lmgcp-unkept", "lmgcp_underscore"} {
-		if name == "lmgcp_underscore" {
-			op, err := later.computeSvc.Instances.SetLabels(later.projectID, testSpotZone, name,
-				&compute.InstancesSetLabelsRequest{Labels: map[string]string{safety.KeepLabelKey: "true"}}).Do()
-			if !later.finishComputeOperation(testSpotZone, op, err) {
-				t.Fatal(later.LastError())
-			}
-		}
+	for _, name := range []string{"lmgcp_underscore", "lmgcp-unkept"} {
+		setSpotTestLabels(t, later, name, map[string]string{safety.KeepLabelKey: "true", safety.TestLabelKey: later.RunID()})
+
 		if recovery.ComputeStopInstance(testSpotZone, name) || recovery.ComputeStartInstance(testSpotZone, name) ||
 			recovery.ComputeDeleteInstance(testSpotZone, name) {
 			t.Fatalf("cross-run mutation allowed for %s", name)
 		}
+	}
+}
+
+func setSpotTestLabels(t *testing.T, h *Host, name string, labels map[string]string) {
+	t.Helper()
+	if !h.mutateComputeInstance("set labels", testSpotZone, name, func(ctx context.Context, id string) (*compute.Operation, error) {
+		return h.computeSvc.Instances.SetLabels(h.projectID, testSpotZone, name,
+			&compute.InstancesSetLabelsRequest{Labels: labels}).Context(ctx).RequestId(id).Do()
+	}) {
+		t.Fatal(h.LastError())
 	}
 }
 
