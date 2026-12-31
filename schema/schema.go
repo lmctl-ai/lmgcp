@@ -10,3 +10,8 @@ import (
 //
 //go:embed lmgcp.dsl.json
 var EmbeddedSchema []byte
+
+// Operations is the separate discovery-based gcp.call schema.
+//
+//go:embed gcp-operations.dsl.json
+var Operations []byte

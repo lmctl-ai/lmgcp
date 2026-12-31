@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: MIT
+
+package operations
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+const InputLimit = 2 << 20
+
+var (
+	placeholder = regexp.MustCompile(`\{(\+?)([A-Za-z0-9_]+)\}`)
+	segment     = regexp.MustCompile(`^[A-Za-z0-9_.~@+-]+$`)
+	requestID   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+)
+
+type request struct {
+	path  string
+	query url.Values
+	body  map[string]json.RawMessage
+	paths map[string]string
+}
+
+// object rejects duplicate top-level fields rather than letting a later field
+// override a validated path, cursor, or requestId.
+func object(raw string) (map[string]json.RawMessage, error) {
+	d := json.NewDecoder(strings.NewReader(raw))
+	t, err := d.Token()
+	if err != nil || t != json.Delim('{') {
+		return nil, fmt.Errorf("expected a JSON object")
+	}
+	out := map[string]json.RawMessage{}
+	for d.More() {
+		key, err := d.Token()
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON field")
+		}
+		name := key.(string)
+		if _, ok := out[name]; ok {
+			return nil, fmt.Errorf("duplicate JSON field")
+		}
+		var v json.RawMessage
+		if err := d.Decode(&v); err != nil {
+			return nil, fmt.Errorf("invalid JSON value")
+		}
+		out[name] = v
+	}
+	if _, err := d.Token(); err != nil || d.Decode(new(any)) != io.EOF {
+		return nil, fmt.Errorf("invalid JSON object")
+	}
+	return out, nil
+}
+
+func bind(op operation, raw, project string) (*request, error) {
+	params, err := object(raw)
+	if err != nil {
+		return nil, err
+	}
+	r := &request{query: url.Values{}, paths: map[string]string{}}
+	if op.Body != "" {
+		r.body, err = object(string(params["body"]))
+		if err != nil {
+			return nil, fmt.Errorf("body must be a JSON object")
+		}
+		delete(params, "body")
+	}
+	for name := range params {
+		if _, ok := op.Parameters[name]; !ok {
+			return nil, fmt.Errorf("unknown parameter")
+		}
+	}
+	for name, spec := range op.Parameters {
+		value := params[name]
+		if name == "project" && len(value) == 0 && spec.Location == "path" && project != "" {
+			value, _ = json.Marshal(project)
+		}
+		if len(value) == 0 {
+			if spec.Required || spec.Location == "path" {
+				return nil, fmt.Errorf("missing required parameter: %s", name)
+			}
+			continue
+		}
+		parts := []json.RawMessage{value}
+		if spec.Repeated && bytes.HasPrefix(bytes.TrimSpace(value), []byte("[")) {
+			if json.Unmarshal(value, &parts) != nil || len(parts) == 0 {
+				return nil, fmt.Errorf("invalid repeated parameter: %s", name)
+			}
+		}
+		for _, part := range parts {
+			text, ok := scalar(part, spec)
+			if !ok {
+				return nil, fmt.Errorf("invalid parameter: %s", name)
+			}
+			switch spec.Location {
+			case "path":
+				r.paths[name] = text
+			case "query":
+				r.query.Add(name, text)
+			default:
+				return nil, fmt.Errorf("unsupported parameter location: %s", name)
+			}
+		}
+	}
+	valid := true
+	r.path = "/" + placeholder.ReplaceAllStringFunc(op.Path, func(mark string) string {
+		match := placeholder.FindStringSubmatch(mark)
+		value := r.paths[match[2]]
+		parts := []string{value}
+		if match[1] == "+" {
+			parts = strings.Split(value, "/")
+		}
+		for i, p := range parts {
+			// Do not allow dot segments, escaped separators, query delimiters or dot normalization.
+			if !segment.MatchString(p) || p == "." || p == ".." {
+				valid = false
+			}
+			parts[i] = url.PathEscape(p)
+		}
+		return strings.Join(parts, "/")
+	})
+	if !valid || strings.ContainsAny(r.path, "{}?#") {
+		return nil, fmt.Errorf("invalid path parameter")
+	}
+	return r, nil
+}
+
+func scalar(raw json.RawMessage, spec parameter) (string, bool) {
+	if bytes.Equal(raw, []byte("null")) {
+		return "", false
+	}
+	s := string(raw)
+	switch spec.Type {
+	case "string":
+		if json.Unmarshal(raw, &s) != nil {
+			return "", false
+		}
+	case "integer":
+		if _, err := strconv.ParseInt(s, 10, 64); err != nil {
+			return "", false
+		}
+	case "number":
+		if _, err := strconv.ParseFloat(s, 64); err != nil || strings.HasPrefix(s, `"`) {
+			return "", false
+		}
+	case "boolean":
+		if s != "true" && s != "false" {
+			return "", false
+		}
+	default:
+		return "", false
+	}
+	return s, (!spec.Required || s != "") && (len(spec.Enum) == 0 || slices.Contains(spec.Enum, s))
+}
+
+func (r *request) cursor(source string) (string, bool) {
+	if source == "query" {
+		return r.query.Get("pageToken"), true
+	}
+	if raw, ok := r.body["pageToken"]; ok {
+		var s string
+		ok := json.Unmarshal(raw, &s) == nil && !bytes.Equal(raw, []byte("null"))
+		return s, ok
+	}
+	return "", true
+}
+
+func (r *request) next(source, token string) {
+	if source == "query" {
+		r.query.Set("pageToken", token)
+	} else {
+		r.body["pageToken"], _ = json.Marshal(token)
+	}
+}

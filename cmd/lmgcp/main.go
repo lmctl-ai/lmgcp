@@ -28,6 +28,7 @@ var embeddedNotices string
 const usageText = `usage: lmgcp --version | --help | --notices | --lmcode-schema [--json] | --lmcode-signatures [--without-std] | --lmcode FILE [--lmcode FILE ...] | --sweep [--older-than-hours N] [--delete] [--run-id ID] [--ledger PATH]
 
 Google Cloud Go SDK host for lmscript (Apache-2.0 SDK on lmcode-go).
+Use lmgcp gcp --help for the separate discovery-based JSON operation surface.
 
 Options:
   --version                  Print version (lmgcp X.Y.Z)
@@ -89,6 +90,9 @@ func main() {
 }
 
 func realMain(args []string) int {
+	if len(args) >= 2 && args[1] == "gcp" {
+		return runGCPCommand(args[2:], os.Stdin, os.Stdout, os.Stderr)
+	}
 	if len(args) >= 2 && args[1] == "cloud" {
 		for _, arg := range args[2:] {
 			if arg == "--first" || arg == "--last" {

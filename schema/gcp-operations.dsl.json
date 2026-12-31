@@ -1,0 +1,1 @@
+{"dsl.schema":2,"name":"lmgcp_operations","functions":{},"types":{"GoogleOperations":{"methods":{"call":[{"params":["string","string","string","string"],"returns":"string"}]}}},"context":{"gcp":"GoogleOperations"},"result":{"type":"Json","nullable":true}}
