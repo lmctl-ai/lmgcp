@@ -23,7 +23,7 @@ CGO_ENABLED=0 go build -o bin/lmgcp ./cmd/lmgcp
 2. CLI contracts: `--version`, `--help`, `--notices`, `--lmcode-schema`, `--lmcode-schema --json`, `--lmcode-signatures`, `--lmcode-signatures --without-std`, and `--sweep`.
 3. Schema & signature parity:
    - `lmscript --lmcode-signatures --without-std schema/lmgcp.dsl.json` matches `./bin/lmgcp --lmcode-signatures --without-std` (301 host signatures).
-   - `lmscript --lmcode-signatures schema/lmgcp.dsl.json` matches `./bin/lmgcp --lmcode-signatures` (527 total signatures).
+   - `lmscript --lmcode-signatures schema/lmgcp.dsl.json` matches `./bin/lmgcp --lmcode-signatures` (530 total signatures).
    - `./bin/lmgcp --lmcode-schema --json` is byte-identical to `schema/lmgcp.dsl.json`.
 4. Error & memory budget exit codes:
    - Invalid CLI flags exit `2`.

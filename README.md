@@ -5,7 +5,7 @@ Documentation: [Quick reference](https://www.lmctl.com/tools/lmgcp/) · [LLM ski
 ![GCP Resource Dependency Graph & Multi-VPC Topology](docs/images/08_vpc_resource_topology_graph.png)
 *Run this story: `lmctl https://raw.githubusercontent.com/lmctl-ai/lmgcp/main/examples/08_vpc_resource_topology_graph.lms` — Running this example costs about **$0.00** (read-only discovery; estimated from price table, not yet measured live; prices vary by region).*
 
-**`lmgcp`** is a single-binary Google Cloud Platform (`cloud.google.com/go` + `google.golang.org/api`, Apache-2.0) scripting host built on [`lmcode-go`](https://github.com/lmctl-ai/lmcode-go) for `lmscript` (`lmctl`). It exposes **527 typed DSL signatures** across **16 Google Cloud services**—Compute Engine, VPC Networks/Subnets/Firewalls, Cloud Storage (GCS), Pub/Sub, Cloud Run v2, Cloud SQL, Cloud Firestore, BigQuery, IAM, Secret Manager (metadata-only), Cloud KMS, GKE, Artifact Registry, Cloud DNS, Cloud Logging, and Cloud Monitoring—with strict built-in **Cloud Safety & Cost Guardrails** and an in-process **Fake GCP REST Server** for zero-cost offline verification.
+**`lmgcp`** is a single-binary Google Cloud Platform (`cloud.google.com/go` + `google.golang.org/api`, Apache-2.0) scripting host built on [`lmcode-go`](https://github.com/lmctl-ai/lmcode-go) for `lmscript` (`lmctl`). It exposes **530 typed DSL signatures** across **16 Google Cloud services**—Compute Engine, VPC Networks/Subnets/Firewalls, Cloud Storage (GCS), Pub/Sub, Cloud Run v2, Cloud SQL, Cloud Firestore, BigQuery, IAM, Secret Manager (metadata-only), Cloud KMS, GKE, Artifact Registry, Cloud DNS, Cloud Logging, and Cloud Monitoring—with strict built-in **Cloud Safety & Cost Guardrails** and an in-process **Fake GCP REST Server** for zero-cost offline verification.
 
 ---
 
@@ -144,7 +144,7 @@ Every example in [`examples/`](examples/) measures its own cloud cost using the 
 
 ---
 
-## Covered Google Cloud Go SDK Services (16 APIs / 527 DSL Signatures)
+## Covered Google Cloud Go SDK Services (16 APIs / 530 DSL Signatures)
 
 | Service Family | Go SDK Package (`google.golang.org/api/...` & `cloud.google.com/go/...`) | DSL Types | Representative Methods on `gcp` Context |
 |---|---|---|---|
@@ -173,7 +173,7 @@ Every example in [`examples/`](examples/) measures its own cloud cost using the 
 # Build single native executable
 go build -o bin/lmgcp ./cmd/lmgcp
 
-# Inspect CLI flags, version, schema, and 527 DSL signatures
+# Inspect CLI flags, version, schema, and 530 DSL signatures
 ./bin/lmgcp --version
 ./bin/lmgcp --help
 ./bin/lmgcp --lmcode-schema --json
@@ -226,9 +226,9 @@ The last two examples take the project from `LMGCP_PROJECT`; live Google calls u
 are not tracked by the typed cost or cleanup ledger. See [Google operations](durable-memory/gcp-operations.md)
 for the separate LMScript schema, request format, pagination, operation waits and credential exclusions.
 
-### Retained Spot VMs
+### Retained agent VMs
 
-For work that spans several runs, [`recipes/agent-vm`](recipes/agent-vm/README.md) creates a Spot VM that keeps its disk, and shows its status, starts, stops and deletes it. Its startup script powers the VM off after an idle hour. The disk costs money until you delete the VM.
+For work that spans several runs, [`recipes/agent-vm`](recipes/agent-vm/README.md) creates a Spot or standard VM that keeps its disk, and shows its status, starts, stops and deletes it. It can also change a stopped VM between the two kinds in place and replace its startup script. Its startup script powers the VM off after an idle hour. The disk costs money until you delete the VM.
 
 ### `lmcloud` (OpenTofu) Equivalents & Side-by-Side Comparison (`compare/`)
 

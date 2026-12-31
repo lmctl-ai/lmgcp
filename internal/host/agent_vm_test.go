@@ -172,10 +172,13 @@ func TestAgentVMNeverActsOnForeignVM(t *testing.T) {
 				t.Fatalf("fixture: %#v", before)
 			}
 			for _, actor := range []*Host{first, later} {
-				for _, action := range []string{"start", "stop", "delete"} {
+				for _, action := range []string{"start", "stop", "delete", "make-normal", "make-spot"} {
 					if actor.ComputeAgentVMAction(testSpotZone, name, action) || !strings.Contains(actor.LastError(), "not created by this recipe") {
 						t.Fatalf("accepted %s of a foreign VM: %s", action, actor.LastError())
 					}
+				}
+				if actor.ComputeAgentVMSetStartup(testSpotZone, name, "#!/bin/sh\necho other\n") || !strings.Contains(actor.LastError(), "not created by this recipe") {
+					t.Fatalf("accepted a startup script for a foreign VM: %s", actor.LastError())
 				}
 				for _, kind := range []string{"spot", "normal"} {
 					vm := actor.ComputeCreateAgentVM(testSpotZone, name, "e2-standard-2", testSpotImage, 30, "worker", spotTestPublicKey(t), "#!/bin/sh\ntrue\n", kind, "default", "", "")
@@ -185,7 +188,8 @@ func TestAgentVMNeverActsOnForeignVM(t *testing.T) {
 				}
 			}
 			after := get()
-			if after.Id != before.Id || after.Status != "RUNNING" || len(after.Labels) != len(test.labels) {
+			if after.Id != before.Id || after.Status != "RUNNING" || len(after.Labels) != len(test.labels) || after.Metadata != nil ||
+				(after.Scheduling == nil) != (test.scheduling == nil) || after.Scheduling != nil && after.Scheduling.ProvisioningModel != test.scheduling.ProvisioningModel {
 				t.Fatalf("foreign VM changed: %#v", after)
 			}
 		})

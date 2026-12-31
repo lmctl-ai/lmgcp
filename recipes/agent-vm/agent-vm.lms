@@ -4,7 +4,7 @@ args = args_parse(ARGV, {
   zone: {type: "string", default: getenv("LMGCP_ZONE", ""), description: "Compute Engine zone (defaults to the host zone)"},
   name: {type: "string", default: getenv("LMGCP_VM_NAME", ""), description: "VM name beginning with lmgcp-"},
   machine: {type: "string", default: getenv("LMGCP_VM_MACHINE", "e2-medium"), description: "VM machine type"},
-  kind: {type: "string", default: getenv("LMGCP_VM_KIND", "spot"), description: "spot (default) or normal; with convert, the kind to change a stopped VM to"},
+  kind: {type: "string", default: "", description: "spot or normal. create: default LMGCP_VM_KIND, else spot. convert: required, the kind to change a stopped VM to"},
   network: {type: "string", default: getenv("LMGCP_VM_NETWORK", "default"), description: "existing VPC network name"},
   subnet: {type: "string", default: getenv("LMGCP_VM_SUBNET", ""), description: "existing subnet name in the VM's region"},
   labels: {type: "string", default: getenv("LMGCP_VM_LABELS", ""), description: "comma-separated key=value labels for create"},
@@ -25,8 +25,13 @@ if (o.action == "startup") {
   assert(o["startup-file"] != "", "startup requires --startup-file");
   startup = read_file(o["startup-file"]);
 }
+kind = o.kind;
+if (o.action == "convert") {
+  assert(kind != "", "convert requires --kind normal or --kind spot");
+}
+if (o.action == "create" && kind == "") { kind = getenv("LMGCP_VM_KIND", "spot"); }
 if (o.action == "create" || o.action == "convert") {
-  assert(o.kind == "spot" || o.kind == "normal", "--kind must be spot or normal");
+  assert(kind == "spot" || kind == "normal", "--kind must be spot or normal");
 }
 if (o.action == "create") {
   assert(regex_test(o.disk, "^(100|[1-9][0-9])$"), "--disk must be 10 to 100 GB");
@@ -47,7 +52,7 @@ program = _lmcode_ schema;
   let name = ${o.name};
   let action = ${o.action};
   if (action == "create") {
-    let vm = gcp.compute_create_agent_vm(zone, name, ${o.machine}, ${o.image}, str_to_int(${o.disk}), ${o["ssh-user"]}, ${ssh_key}, ${startup}, ${o.kind}, ${o.network}, ${o.subnet}, ${o.labels});
+    let vm = gcp.compute_create_agent_vm(zone, name, ${o.machine}, ${o.image}, str_to_int(${o.disk}), ${o["ssh-user"]}, ${ssh_key}, ${startup}, ${kind}, ${o.network}, ${o.subnet}, ${o.labels});
     report(vm);
     lmcode_return_put("cost", gcp.cost_report());
   } else if (action == "delete") {
@@ -57,7 +62,7 @@ program = _lmcode_ schema;
     if (action == "startup") {
       ok = gcp.compute_agent_vm_set_startup(zone, name, ${startup});
     } else if (action == "convert") {
-      ok = gcp.compute_agent_vm_action(zone, name, "make-" + ${o.kind});
+      ok = gcp.compute_agent_vm_action(zone, name, "make-" + ${kind});
     } else if (action != "status") {
       ok = gcp.compute_agent_vm_action(zone, name, action);
     }
