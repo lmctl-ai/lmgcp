@@ -1,91 +1,1398 @@
-billingbudgets.GoogleCloudBillingBudgetsV1Filter.labels	metadata or headers map
-cloudresourcemanager.Operation.metadata	metadata map
-cloudresourcemanager.Project.labels	metadata or headers map
-compute.AWSV4Signature.accessKey	sensitive value
-compute.Address.labels	metadata or headers map
-compute.AttachedDiskInitializeParams.labels	metadata or headers map
-compute.BackendService.metadatas	metadata map
-compute.BackendServiceGroupHealth.annotations	metadata map
-compute.BackendServiceIAP.oauth2ClientSecret	sensitive value
-compute.BulkSetLabelsRequest.labels	metadata or headers map
-compute.Disk.labels	metadata or headers map
-compute.ErrorInfo.metadatas	metadata map
-compute.ExternalVpnGateway.labels	metadata or headers map
-compute.ForwardingRule.labels	metadata or headers map
-compute.GlobalSetLabelsRequest.labels	metadata or headers map
-compute.GlobalVmExtensionPolicyLabelSelector.inclusionLabels	metadata or headers map
-compute.GuestAttributes.variableValue	sensitive value
-compute.GuestAttributesEntry.value	sensitive value
-compute.HealthStatus.annotations	metadata map
-compute.Image.labels	metadata or headers map
-compute.Instance.labels	metadata or headers map
-compute.InstanceProperties.labels	metadata or headers map
-compute.InstancePropertiesPatch.labels	metadata or headers map
-compute.InstancePropertiesPatch.metadata	metadata map
-compute.InstanceSettingsMetadata.items	metadata map
-compute.InstancesSetLabelsRequest.labels	metadata or headers map
-compute.InstantSnapshot.labels	metadata or headers map
-compute.Interconnect.labels	metadata or headers map
-compute.InterconnectAttachment.labels	metadata or headers map
-compute.InterconnectDiagnosticsMacsecStatus.ckn	sensitive value
-compute.InterconnectMacsecConfigPreSharedKey.cak	sensitive value
-compute.InterconnectMacsecConfigPreSharedKey.ckn	sensitive value
-compute.MachineImage.labels	metadata or headers map
-compute.Metadata.items.*.value	metadata entry value
-compute.NetworkEndpoint.annotations	metadata map
-compute.NetworkEndpointGroup.annotations	metadata map
-compute.NodeTemplate.nodeAffinityLabels	metadata or headers map
-compute.PreservedState.metadata	metadata map
-compute.PublicAdvertisedPrefix.sharedSecret	sensitive value
-compute.RegionSetLabelsRequest.labels	metadata or headers map
-compute.ResourcePolicySnapshotSchedulePolicySnapshotProperties.labels	metadata or headers map
-compute.Screenshot.contents	sensitive value
-compute.SecurityPolicy.labels	metadata or headers map
-compute.SerialPortOutput.contents	sensitive value
-compute.ServiceAttachment.metadata	metadata map
-compute.Snapshot.labels	metadata or headers map
-compute.SourceInstanceProperties.labels	metadata or headers map
-compute.SslCertificate.privateKey	sensitive value
-compute.SslCertificateSelfManagedSslCertificate.privateKey	sensitive value
-compute.StoragePool.labels	metadata or headers map
-compute.TargetVpnGateway.labels	metadata or headers map
-compute.VmExtensionPolicyLabelSelector.inclusionLabels	metadata or headers map
-compute.VpnGateway.labels	metadata or headers map
-compute.VpnTunnel.labels	metadata or headers map
-compute.VpnTunnel.sharedSecret	sensitive value
-compute.ZoneSetLabelsRequest.labels	metadata or headers map
-iam.GoogleIamAdminV1WorkforcePoolProviderExtraAttributesOAuth2Client.clientSecret	sensitive value
-iam.GoogleIamAdminV1WorkforcePoolProviderOidc.clientSecret	sensitive value
-iam.OauthClientCredential.clientSecret	sensitive value
-iam.Operation.metadata	metadata map
-iam.ServiceAccountKey.privateKeyData	sensitive value
-iam.SignBlobResponse.signature	sensitive value
-iam.SignJwtResponse.signedJwt	sensitive value
-iam.WorkforcePoolProviderScimToken.securityToken	sensitive value
-logging.Location.labels	metadata or headers map
-logging.Location.metadata	metadata map
-logging.LogEntry.labels	metadata or headers map
-logging.MonitoredResource.labels	metadata or headers map
-logging.MonitoredResourceMetadata.systemLabels	metadata or headers map
-logging.MonitoredResourceMetadata.userLabels	metadata or headers map
-logging.Operation.metadata	metadata map
-logging.WriteLogEntriesRequest.labels	metadata or headers map
-monitoring.AlertPolicy.userLabels	metadata or headers map
-monitoring.BasicAuthentication.password	sensitive value
-monitoring.BasicService.serviceLabels	metadata or headers map
-monitoring.DroppedLabels.label	metadata or headers map
-monitoring.HttpCheck.headers	metadata or headers map
-monitoring.LogMetadata.extractedLabels	metadata or headers map
-monitoring.Metric.labels	metadata or headers map
-monitoring.MonitoredResource.labels	metadata or headers map
-monitoring.MonitoredResourceMetadata.systemLabels	metadata or headers map
-monitoring.MonitoredResourceMetadata.userLabels	metadata or headers map
-monitoring.NotificationChannel.labels	metadata or headers map
-monitoring.NotificationChannel.userLabels	metadata or headers map
-monitoring.PolicySnapshot.userLabels	metadata or headers map
-monitoring.PrometheusQueryLanguageCondition.labels	metadata or headers map
-monitoring.Service.userLabels	metadata or headers map
-monitoring.ServiceLevelObjective.userLabels	metadata or headers map
-monitoring.UptimeCheckConfig.userLabels	metadata or headers map
-serviceusage.GoogleApiServiceusageV2alphaConsumerPolicy.annotations	metadata or headers map
-serviceusage.Operation.metadata	metadata map
+billingbudgets.GoogleCloudBillingBudgetsV1Budget	displayName:string etag:string name:string ownershipScope:string
+billingbudgets.GoogleCloudBillingBudgetsV1Filter	calendarPeriod:string creditTypes.*:string creditTypesTreatment:string labels:map projects.*:string resourceAncestors.*:string services.*:string subaccounts.*:string
+billingbudgets.GoogleCloudBillingBudgetsV1LastPeriodAmount	*:map
+billingbudgets.GoogleCloudBillingBudgetsV1ListBudgetsResponse	nextPageToken:string
+billingbudgets.GoogleCloudBillingBudgetsV1NotificationsRule	monitoringNotificationChannels.*:string pubsubTopic:string schemaVersion:string
+billingbudgets.GoogleCloudBillingBudgetsV1ThresholdRule	spendBasis:string
+billingbudgets.GoogleProtobufEmpty	*:map
+billingbudgets.GoogleTypeMoney	currencyCode:string units:string
+cloudbilling.AggregationInfo	aggregationInterval:string aggregationLevel:string
+cloudbilling.AuditConfig	service:string
+cloudbilling.AuditLogConfig	exemptedMembers.*:string logType:string
+cloudbilling.BillingAccount	currencyCode:string displayName:string masterBillingAccount:string name:string parent:string
+cloudbilling.Binding	members.*:string role:string
+cloudbilling.Category	resourceFamily:string resourceGroup:string serviceDisplayName:string usageType:string
+cloudbilling.Expr	description:string expression:string location:string title:string
+cloudbilling.GeoTaxonomy	regions.*:string type:string
+cloudbilling.ListBillingAccountsResponse	nextPageToken:string
+cloudbilling.ListProjectBillingInfoResponse	nextPageToken:string
+cloudbilling.ListServicesResponse	nextPageToken:string
+cloudbilling.ListSkusResponse	nextPageToken:string
+cloudbilling.Money	currencyCode:string units:string
+cloudbilling.MoveBillingAccountRequest	destinationParent:string
+cloudbilling.Policy	etag:string
+cloudbilling.PricingExpression	baseUnit:string baseUnitDescription:string usageUnit:string usageUnitDescription:string
+cloudbilling.PricingInfo	effectiveTime:string summary:string
+cloudbilling.ProjectBillingInfo	billingAccountName:string name:string projectId:string
+cloudbilling.Service	businessEntityName:string displayName:string name:string serviceId:string
+cloudbilling.SetIamPolicyRequest	updateMask:string
+cloudbilling.Sku	description:string name:string serviceProviderName:string serviceRegions.*:string skuId:string
+cloudbilling.TestIamPermissionsRequest	permissions.*:string
+cloudbilling.TestIamPermissionsResponse	permissions.*:string
+cloudresourcemanager.AuditConfig	service:string
+cloudresourcemanager.AuditLogConfig	exemptedMembers.*:string logType:string
+cloudresourcemanager.Binding	members.*:string role:string
+cloudresourcemanager.Capability	name:string
+cloudresourcemanager.CloudresourcemanagerGoogleCloudResourcemanagerV2alpha1FolderOperation	destinationParent:string displayName:string operationType:string sourceParent:string
+cloudresourcemanager.CloudresourcemanagerGoogleCloudResourcemanagerV2beta1FolderOperation	destinationParent:string displayName:string operationType:string sourceParent:string
+cloudresourcemanager.CreateFolderMetadata	displayName:string parent:string
+cloudresourcemanager.CreateProjectMetadata	createTime:string
+cloudresourcemanager.CreateTagBindingMetadata	*:map
+cloudresourcemanager.CreateTagKeyMetadata	*:map
+cloudresourcemanager.CreateTagValueMetadata	*:map
+cloudresourcemanager.DeleteFolderMetadata	*:map
+cloudresourcemanager.DeleteOrganizationMetadata	*:map
+cloudresourcemanager.DeleteProjectMetadata	*:map
+cloudresourcemanager.DeleteTagBindingMetadata	*:map
+cloudresourcemanager.DeleteTagKeyMetadata	*:map
+cloudresourcemanager.DeleteTagValueMetadata	*:map
+cloudresourcemanager.EffectiveTag	namespacedTagKey:string namespacedTagValue:string tagKey:string tagKeyParentName:string tagValue:string
+cloudresourcemanager.EffectiveTagBindingCollection	effectiveTags.*:string effectiveTags:map fullResourceName:string name:string
+cloudresourcemanager.Empty	*:map
+cloudresourcemanager.Expr	description:string expression:string location:string title:string
+cloudresourcemanager.FetchResourceSemanticsResponse	fullResourceName:string semantics.*:string semantics:map
+cloudresourcemanager.Folder	configuredCapabilities.*:string createTime:string deleteTime:string displayName:string etag:string managementProject:string name:string parent:string state:string tags.*:string tags:map updateTime:string
+cloudresourcemanager.FolderOperation	destinationParent:string displayName:string operationType:string sourceParent:string
+cloudresourcemanager.FolderOperationError	errorMessageId:string
+cloudresourcemanager.Lien	createTime:string name:string origin:string parent:string reason:string restrictions.*:string
+cloudresourcemanager.ListEffectiveTagsResponse	nextPageToken:string
+cloudresourcemanager.ListFoldersResponse	nextPageToken:string
+cloudresourcemanager.ListLiensResponse	nextPageToken:string
+cloudresourcemanager.ListProjectsResponse	nextPageToken:string
+cloudresourcemanager.ListTagBindingsResponse	nextPageToken:string
+cloudresourcemanager.ListTagHoldsResponse	nextPageToken:string
+cloudresourcemanager.ListTagKeysResponse	nextPageToken:string
+cloudresourcemanager.ListTagValuesResponse	nextPageToken:string
+cloudresourcemanager.MoveFolderMetadata	destinationParent:string displayName:string sourceParent:string
+cloudresourcemanager.MoveFolderRequest	destinationParent:string
+cloudresourcemanager.MoveProjectMetadata	*:map
+cloudresourcemanager.MoveProjectRequest	destinationParent:string
+cloudresourcemanager.Operation	metadata:map name:string response:map
+cloudresourcemanager.Organization	createTime:string deleteTime:string directoryCustomerId:string displayName:string etag:string name:string state:string updateTime:string
+cloudresourcemanager.Policy	etag:string
+cloudresourcemanager.Project	configuredCapabilities.*:string createTime:string deleteTime:string displayName:string etag:string labels.*:string labels:map name:string parent:string projectId:string state:string tags.*:string tags:map updateTime:string
+cloudresourcemanager.ProjectCreationStatus	createTime:string
+cloudresourcemanager.SearchFoldersResponse	nextPageToken:string
+cloudresourcemanager.SearchOrganizationsResponse	nextPageToken:string
+cloudresourcemanager.SearchProjectsResponse	nextPageToken:string
+cloudresourcemanager.SetIamPolicyRequest	updateMask:string
+cloudresourcemanager.Status	details.*:map message:string
+cloudresourcemanager.TagBinding	name:string parent:string tagValue:string tagValueNamespacedName:string
+cloudresourcemanager.TagBindingCollection	etag:string fullResourceName:string name:string tags.*:string tags:map
+cloudresourcemanager.TagHold	createTime:string helpLink:string holder:string name:string origin:string
+cloudresourcemanager.TagKey	allowedValuesRegex:string createTime:string description:string etag:string name:string namespacedName:string parent:string purpose:string purposeData.*:string purposeData:map shortName:string updateTime:string
+cloudresourcemanager.TagValue	createTime:string description:string etag:string name:string namespacedName:string parent:string shortName:string updateTime:string
+cloudresourcemanager.TestIamPermissionsRequest	permissions.*:string
+cloudresourcemanager.TestIamPermissionsResponse	permissions.*:string
+cloudresourcemanager.UndeleteFolderMetadata	*:map
+cloudresourcemanager.UndeleteFolderRequest	*:map
+cloudresourcemanager.UndeleteOrganizationMetadata	*:map
+cloudresourcemanager.UndeleteProjectMetadata	*:map
+cloudresourcemanager.UndeleteProjectRequest	*:map
+cloudresourcemanager.UpdateFolderMetadata	*:map
+cloudresourcemanager.UpdateProjectMetadata	*:map
+cloudresourcemanager.UpdateTagKeyMetadata	*:map
+cloudresourcemanager.UpdateTagValueMetadata	*:map
+compute.AWSV4Signature	accessKey:string accessKeyId:string accessKeyVersion:string originRegion:string
+compute.AcceleratorConfig	acceleratorType:string
+compute.AcceleratorTopologiesInfoAcceleratorTopologyInfo	acceleratorTopology:string
+compute.AcceleratorTopologiesInfoAcceleratorTopologyInfoInfoPerTopologyState	state:string
+compute.AcceleratorType	creationTimestamp:string description:string id:string kind:string name:string selfLink:string zone:string
+compute.AcceleratorTypeAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.AcceleratorTypeList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.AcceleratorTypesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.AccessConfig	externalIpv6:string kind:string name:string natIP:string networkTier:string publicPtrDomainName:string securityPolicy:string type:string
+compute.Address	address:string addressType:string creationTimestamp:string description:string id:string ipCollection:string ipVersion:string ipv6EndpointType:string kind:string labelFingerprint:string labels.*:string labels:map name:string network:string networkTier:string purpose:string region:string selfLink:string status:string subnetwork:string users.*:string
+compute.AddressAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.AddressList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.AddressesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.AdvancedMachineFeatures	performanceMonitoringUnit:string turboMode:string
+compute.AliasIpRange	ipCidrRange:string subnetworkRangeName:string
+compute.AllocationAggregateReservation	vmFamily:string workloadType:string
+compute.AllocationAggregateReservationReservedResourceInfoAccelerator	acceleratorType:string
+compute.AllocationReservationSharingPolicy	serviceShareType:string
+compute.AllocationResourceStatusHealthInfo	healthStatus:string
+compute.AllocationResourceStatusSpecificSKUAllocation	sourceInstanceTemplateId:string utilizations.*:string utilizations:map
+compute.AllocationSpecificSKUAllocationAllocatedInstancePropertiesReservedDisk	diskSizeGb:string interface:string
+compute.AllocationSpecificSKUAllocationReservedInstanceProperties	locationHint:string machineType:string minCpuPlatform:string
+compute.AllocationSpecificSKUReservation	assuredCount:string count:string inUseCount:string sourceInstanceTemplate:string
+compute.AttachedDisk	architecture:string deviceName:string diskSizeGb:string interface:string kind:string licenses.*:string mode:string savedState:string source:string type:string
+compute.AttachedDiskInitializeParams	architecture:string description:string diskName:string diskSizeGb:string diskType:string labels.*:string labels:map licenses.*:string onUpdateAction:string provisionedIops:string provisionedThroughput:string replicaZones.*:string resourceManagerTags.*:string resourceManagerTags:map resourcePolicies.*:string sourceImage:string sourceSnapshot:string storagePool:string
+compute.AuditConfig	service:string
+compute.AuditLogConfig	exemptedMembers.*:string logType:string
+compute.Autoscaler	creationTimestamp:string description:string id:string kind:string name:string region:string scalingScheduleStatus:map selfLink:string status:string target:string zone:string
+compute.AutoscalerAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.AutoscalerList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.AutoscalerStatusDetails	message:string type:string
+compute.AutoscalersScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.AutoscalingPolicy	mode:string scalingSchedules:map
+compute.AutoscalingPolicyCpuUtilization	predictiveMethod:string
+compute.AutoscalingPolicyCustomMetricUtilization	filter:string metric:string utilizationTargetType:string
+compute.AutoscalingPolicyScalingSchedule	description:string schedule:string timeZone:string
+compute.Backend	balancingMode:string description:string group:string preference:string trafficDuration:string
+compute.BackendBackendOrchestrationInfo	resourceUri:string
+compute.BackendBucket	bucketName:string compressionMode:string creationTimestamp:string customResponseHeaders.*:string description:string edgeSecurityPolicy:string id:string kind:string loadBalancingScheme:string name:string region:string selfLink:string
+compute.BackendBucketAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.BackendBucketCdnPolicy	cacheMode:string signedUrlCacheMaxAgeSec:string signedUrlKeyNames.*:string
+compute.BackendBucketCdnPolicyBypassCacheOnRequestHeader	headerName:string
+compute.BackendBucketCdnPolicyCacheKeyPolicy	includeHttpHeaders.*:string queryStringWhitelist.*:string
+compute.BackendBucketList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.BackendBucketListUsable	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.BackendBucketParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.BackendBucketUsedBy	reference:string
+compute.BackendBucketsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.BackendCustomMetric	name:string
+compute.BackendService	compressionMode:string creationTimestamp:string customRequestHeaders.*:string customResponseHeaders.*:string description:string edgeSecurityPolicy:string externalManagedMigrationState:string fingerprint:string healthChecks.*:string id:string ipAddressSelectionPolicy:string kind:string loadBalancingScheme:string localityLbPolicy:string metadatas.*:string metadatas:map name:string network:string portName:string protocol:string region:string securityPolicy:string selfLink:string serviceBindings.*:string serviceLbPolicy:string sessionAffinity:string
+compute.BackendServiceAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.BackendServiceCdnPolicy	cacheMode:string signedUrlCacheMaxAgeSec:string signedUrlKeyNames.*:string
+compute.BackendServiceCdnPolicyBypassCacheOnRequestHeader	headerName:string
+compute.BackendServiceConnectionTrackingPolicy	connectionPersistenceOnUnhealthyBackends:string trackingMode:string
+compute.BackendServiceCustomMetric	name:string
+compute.BackendServiceGroupHealth	annotations.*:string annotations:map kind:string
+compute.BackendServiceHAPolicy	fastIPMove:string
+compute.BackendServiceHAPolicyLeader	backendGroup:string
+compute.BackendServiceHAPolicyLeaderNetworkEndpoint	instance:string
+compute.BackendServiceHttpCookie	name:string path:string
+compute.BackendServiceIAP	oauth2ClientId:string oauth2ClientSecret:string oauth2ClientSecretSha256:string
+compute.BackendServiceList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.BackendServiceListUsable	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.BackendServiceLocalityLoadBalancingPolicyConfigCustomPolicy	data:string name:string
+compute.BackendServiceLocalityLoadBalancingPolicyConfigPolicy	name:string
+compute.BackendServiceLogConfig	optionalFields.*:string optionalMode:string
+compute.BackendServiceLogConfigLoggingHttpHeader	headerName:string
+compute.BackendServiceNetworkPassThroughLbTrafficPolicyZonalAffinity	spillover:string
+compute.BackendServiceOrchestrationInfo	resourceUri:string
+compute.BackendServiceParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.BackendServiceReference	backendService:string
+compute.BackendServiceTlsSettings	authenticationConfig:string sni:string
+compute.BackendServiceTlsSettingsSubjectAltName	dnsName:string uniformResourceIdentifier:string
+compute.BackendServiceUsedBy	reference:string
+compute.BackendServicesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.BfdPacket	diagnostic:string state:string
+compute.BfdStatus	bfdSessionInitializationMode:string configUpdateTimestampMicros:string localDiagnostic:string localState:string uptimeMs:string
+compute.BgpRoute	communities.*:string origin:string
+compute.BgpRouteAsPath	type:string
+compute.BgpRouteNetworkLayerReachabilityInformation	prefix:string
+compute.Binding	members.*:string role:string
+compute.BulkInsertDiskResource	sourceConsistencyGroupPolicy:string
+compute.BulkInsertInstanceResource	count:string minCount:string namePattern:string perInstanceProperties:map sourceInstanceTemplate:string
+compute.BulkInsertInstanceResourcePerInstanceProperties	hostname:string name:string
+compute.BulkInsertOperationStatus	status:string
+compute.BulkSetLabelsRequest	labelFingerprint:string labels.*:string labels:map
+compute.BundledLocalSsds	defaultInterface:string
+compute.CacheInvalidationRule	cacheTags.*:string host:string path:string
+compute.CacheKeyPolicy	includeHttpHeaders.*:string includeNamedCookies.*:string queryStringBlacklist.*:string queryStringWhitelist.*:string
+compute.CachePolicy	cacheBypassRequestHeaderNames.*:string cacheMode:string
+compute.CachePolicyCacheKeyPolicy	excludedQueryParameters.*:string includedCookieNames.*:string includedHeaderNames.*:string includedQueryParameters.*:string
+compute.CalendarModeAdviceRequest	futureResourcesSpecs:map
+compute.CalendarModeRecommendation	recommendationsPerSpec:map
+compute.Commitment	category:string creationTimestamp:string customEndTimestamp:string description:string endTimestamp:string existingReservations.*:string id:string kind:string mergeSourceCommitments.*:string name:string plan:string region:string selfLink:string splitSourceCommitment:string startTimestamp:string status:string statusMessage:string type:string
+compute.CommitmentAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.CommitmentList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.CommitmentParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.CommitmentResourceStatus	customTermEligibilityEndTimestamp:string
+compute.CommitmentsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.CompositeHealthCheck	creationTimestamp:string description:string fingerprint:string healthDestination:string healthSources.*:string id:string kind:string name:string region:string selfLink:string selfLinkWithId:string
+compute.CompositeHealthCheckAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.CompositeHealthCheckHealth	healthState:string kind:string
+compute.CompositeHealthCheckList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.CompositeHealthChecksGetHealthResponseHealthSourceHealth	healthState:string source:string
+compute.CompositeHealthChecksScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ConfidentialInstanceConfig	confidentialInstanceType:string
+compute.ConsistentHashLoadBalancerSettings	httpHeaderName:string minimumRingSize:string
+compute.ConsistentHashLoadBalancerSettingsHttpCookie	name:string path:string
+compute.CorsPolicy	allowHeaders.*:string allowMethods.*:string allowOriginRegexes.*:string allowOrigins.*:string exposeHeaders.*:string
+compute.CrossSiteNetwork	creationTimestamp:string description:string id:string kind:string name:string selfLink:string
+compute.CrossSiteNetworkList	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.CustomErrorResponsePolicy	errorService:string
+compute.CustomErrorResponsePolicyCustomErrorResponseRule	matchResponseCodes.*:string path:string
+compute.CustomerEncryptionKey	kmsKeyName:string kmsKeyServiceAccount:string rawKey:string rsaEncryptedKey:string sha256:string
+compute.CustomerEncryptionKeyProtectedDisk	source:string
+compute.DateTime	utcOffset:string
+compute.DeprecationStatus	deleted:string deprecated:string obsolete:string replacement:string state:string
+compute.Disk	accessMode:string architecture:string asyncSecondaryDisks:map creationTimestamp:string description:string id:string kind:string labelFingerprint:string labels.*:string labels:map lastAttachTimestamp:string lastDetachTimestamp:string licenseCodes.*:string licenses.*:string locationHint:string name:string options:string physicalBlockSizeBytes:string provisionedIops:string provisionedThroughput:string region:string replicaZones.*:string resourcePolicies.*:string selfLink:string sizeGb:string sourceConsistencyGroupPolicy:string sourceConsistencyGroupPolicyId:string sourceDisk:string sourceDiskId:string sourceImage:string sourceImageId:string sourceInstantSnapshot:string sourceInstantSnapshotId:string sourceSnapshot:string sourceSnapshotId:string sourceStorageObject:string status:string storagePool:string type:string users.*:string zone:string
+compute.DiskAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.DiskAsyncReplication	consistencyGroupPolicy:string consistencyGroupPolicyId:string disk:string diskId:string
+compute.DiskInstantiationConfig	customImage:string deviceName:string instantiateFrom:string
+compute.DiskList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.DiskMoveRequest	destinationZone:string targetDisk:string
+compute.DiskParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.DiskResourceStatus	asyncSecondaryDisks:map
+compute.DiskResourceStatusAsyncReplicationStatus	state:string
+compute.DiskType	creationTimestamp:string defaultDiskSizeGb:string description:string id:string kind:string name:string region:string selfLink:string validDiskSize:string zone:string
+compute.DiskTypeAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.DiskTypeList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.DiskTypesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.DiskUpdateKmsKeyRequest	kmsKeyName:string
+compute.DisksAddResourcePoliciesRequest	resourcePolicies.*:string
+compute.DisksRemoveResourcePoliciesRequest	resourcePolicies.*:string
+compute.DisksResizeRequest	sizeGb:string
+compute.DisksScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.DisksStartAsyncReplicationRequest	asyncSecondaryDisk:string
+compute.DisksStopGroupAsyncReplicationResource	resourcePolicy:string
+compute.DistributionPolicy	targetShape:string
+compute.DistributionPolicyZoneConfiguration	zone:string
+compute.Duration	seconds:string
+compute.ErrorInfo	domain:string metadatas.*:string metadatas:map reason:string
+compute.ExchangedPeeringRoute	destRange:string nextHopRegion:string type:string
+compute.ExchangedPeeringRoutesList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.Expr	description:string expression:string location:string title:string
+compute.ExternalVpnGateway	creationTimestamp:string description:string id:string kind:string labelFingerprint:string labels.*:string labels:map name:string redundancyType:string selfLink:string
+compute.ExternalVpnGatewayInterface	ipAddress:string ipv6Address:string
+compute.ExternalVpnGatewayList	etag:string id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ExternalVpnGatewayParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.FileContentBuffer	content:string fileType:string
+compute.Firewall	allowed.*.IPProtocol:string allowed.*.ports.*:string creationTimestamp:string denied.*.IPProtocol:string denied.*.ports.*:string description:string destinationRanges.*:string direction:string id:string kind:string name:string network:string selfLink:string sourceRanges.*:string sourceServiceAccounts.*:string sourceTags.*:string targetServiceAccounts.*:string targetTags.*:string
+compute.FirewallList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.FirewallLogConfig	metadata:string
+compute.FirewallParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.FirewallPoliciesListAssociationsResponse	kind:string
+compute.FirewallPoliciesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.FirewallPolicy	creationTimestamp:string description:string displayName:string fingerprint:string id:string kind:string name:string parent:string policyType:string region:string selfLink:string selfLinkWithId:string shortName:string
+compute.FirewallPolicyAssociation	attachmentTarget:string displayName:string firewallPolicyId:string name:string shortName:string
+compute.FirewallPolicyList	id:string kind:string nextPageToken:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.FirewallPolicyRule	action:string description:string direction:string kind:string ruleName:string securityProfileGroup:string targetForwardingRules.*:string targetResources.*:string targetServiceAccounts.*:string targetType:string
+compute.FirewallPolicyRuleMatcher	destAddressGroups.*:string destFqdns.*:string destIpRanges.*:string destNetworkContext:string destNetworkType:string destRegionCodes.*:string destThreatIntelligences.*:string srcAddressGroups.*:string srcFqdns.*:string srcIpRanges.*:string srcNetworkContext:string srcNetworkType:string srcNetworks.*:string srcRegionCodes.*:string srcThreatIntelligences.*:string
+compute.FirewallPolicyRuleMatcherLayer4Config	ipProtocol:string ports.*:string
+compute.FirewallPolicyRuleSecureTag	name:string state:string
+compute.FlexibleTimeRange	maxDuration:string minDuration:string startTimeNotEarlierThan:string startTimeNotLaterThan:string
+compute.ForwardingRule	IPAddress:string IPProtocol:string backendService:string baseForwardingRule:string creationTimestamp:string description:string externalManagedBackendBucketMigrationState:string fingerprint:string id:string ipCollection:string ipVersion:string kind:string labelFingerprint:string labels.*:string labels:map loadBalancingScheme:string name:string network:string networkTier:string portRange:string ports.*:string pscConnectionId:string pscConnectionStatus:string region:string selfLink:string selfLinkWithId:string serviceLabel:string serviceName:string sourceIpRanges.*:string subnetwork:string target:string
+compute.ForwardingRuleAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ForwardingRuleAttachedExtension	reference:string
+compute.ForwardingRuleList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ForwardingRuleReference	forwardingRule:string
+compute.ForwardingRuleServiceDirectoryRegistration	namespace:string service:string serviceDirectoryRegion:string
+compute.ForwardingRulesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.FutureReservation	autoCreatedReservationsDeleteTime:string confidentialComputeType:string creationTimestamp:string deploymentType:string description:string id:string kind:string name:string namePrefix:string planningStatus:string reservationMode:string reservationName:string schedulingType:string selfLink:string selfLinkWithId:string zone:string
+compute.FutureReservationCommitmentInfo	commitmentName:string commitmentPlan:string previousCommitmentTerms:string
+compute.FutureReservationParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.FutureReservationSpecificSKUProperties	sourceInstanceTemplate:string totalCount:string
+compute.FutureReservationStatus	amendmentStatus:string autoCreatedReservations.*:string fulfilledCount:string lockTime:string procurementStatus:string
+compute.FutureReservationStatusExistingMatchingUsageInfo	count:string timestamp:string
+compute.FutureReservationStatusLastKnownGoodState	description:string lockTime:string namePrefix:string procurementStatus:string
+compute.FutureReservationStatusSpecificSKUProperties	sourceInstanceTemplateId:string
+compute.FutureReservationTimeWindow	endTime:string startTime:string
+compute.FutureReservationsAggregatedListResponse	etag:string id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.FutureReservationsListResponse	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.FutureReservationsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.FutureResourcesRecommendation	endTime:string location:string otherLocations:map recommendationId:string recommendationType:string startTime:string
+compute.FutureResourcesRecommendationOtherLocation	details:string status:string
+compute.FutureResourcesSpec	deploymentType:string
+compute.FutureResourcesSpecAggregateResources	acceleratorCount:string vmFamily:string workloadType:string
+compute.FutureResourcesSpecLocalSsdPartition	diskInterface:string diskSizeGb:string
+compute.FutureResourcesSpecLocationPolicy	locations:map
+compute.FutureResourcesSpecLocationPolicyLocation	preference:string
+compute.FutureResourcesSpecSpecificSKUResources	instanceCount:string machineType:string
+compute.GRPCHealthCheck	grpcServiceName:string portName:string portSpecification:string
+compute.GRPCTLSHealthCheck	grpcServiceName:string portSpecification:string
+compute.GetVersionOperationMetadataSbomInfo	currentComponentVersions.*:string currentComponentVersions:map targetComponentVersions.*:string targetComponentVersions:map
+compute.GlobalAddressesMoveRequest	description:string destinationAddress:string
+compute.GlobalOrganizationSetPolicyRequest	etag:string
+compute.GlobalSetLabelsRequest	labelFingerprint:string labels.*:string labels:map
+compute.GlobalSetPolicyRequest	etag:string
+compute.GlobalVmExtensionPolicy	creationTimestamp:string description:string extensionPolicies:map id:string kind:string name:string scopedResourceStatus:string selfLink:string selfLinkWithId:string updateTimestamp:string
+compute.GlobalVmExtensionPolicyExtensionPolicy	pinnedVersion:string stringConfig:string
+compute.GlobalVmExtensionPolicyLabelSelector	inclusionLabels.*:string inclusionLabels:map
+compute.GlobalVmExtensionPolicyList	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.GlobalVmExtensionPolicyRolloutOperationRolloutInput	conflictBehavior:string name:string predefinedRolloutPlan:string retryUuid:string
+compute.GlobalVmExtensionPolicyRolloutOperationRolloutStatusRolloutMetadata	locationRolloutStatus:map rollout:string rolloutPlan:string state:string
+compute.GlobalVmExtensionPolicyRolloutOperationRolloutStatusRolloutMetadataLocationRolloutStatus	state:string
+compute.GroupMaintenanceInfo	schedulingType:string
+compute.GuestAttributes	kind:string queryPath:string selfLink:string variableKey:string variableValue:string
+compute.GuestAttributesEntry	key:string namespace:string value:string
+compute.GuestOsFeature	type:string
+compute.HTTP2HealthCheck	host:string portName:string portSpecification:string proxyHeader:string requestPath:string response:string
+compute.HTTPHealthCheck	host:string portName:string portSpecification:string proxyHeader:string requestPath:string response:string
+compute.HTTPSHealthCheck	host:string portName:string portSpecification:string proxyHeader:string requestPath:string response:string
+compute.HealthAggregationPoliciesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthAggregationPolicy	creationTimestamp:string description:string fingerprint:string id:string kind:string name:string policyType:string region:string selfLink:string selfLinkWithId:string
+compute.HealthAggregationPolicyAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthAggregationPolicyList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthCheck	creationTimestamp:string description:string id:string kind:string name:string region:string selfLink:string sourceRegions.*:string type:string
+compute.HealthCheckList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthCheckReference	healthCheck:string
+compute.HealthCheckService	creationTimestamp:string description:string fingerprint:string healthChecks.*:string healthStatusAggregationPolicy:string id:string kind:string name:string networkEndpointGroups.*:string notificationEndpoints.*:string region:string selfLink:string
+compute.HealthCheckServiceAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthCheckServiceReference	healthCheckService:string
+compute.HealthCheckServicesList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthCheckServicesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthChecksAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthChecksScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthSource	creationTimestamp:string description:string fingerprint:string healthAggregationPolicy:string id:string kind:string name:string region:string selfLink:string selfLinkWithId:string sourceType:string sources.*:string
+compute.HealthSourceAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthSourceHealth	healthState:string kind:string
+compute.HealthSourceList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthSourcesGetHealthResponseSourceInfo	forwardingRule:string source:string
+compute.HealthSourcesGetHealthResponseSourceInfoBackendInfo	group:string
+compute.HealthSourcesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HealthStatus	annotations.*:string annotations:map forwardingRule:string forwardingRuleIp:string healthState:string instance:string ipAddress:string ipv6Address:string ipv6HealthState:string weight:string weightError:string
+compute.HealthStatusForNetworkEndpoint	healthState:string ipv6HealthState:string
+compute.HelpLink	description:string url:string
+compute.Host	aliasLinks.*:string creationTimestamp:string description:string id:string kind:string name:string selfLink:string selfLinkWithId:string state:string zone:string
+compute.HostPhysicalTopology	block:string cluster:string host:string subBlock:string
+compute.HostRule	description:string hosts.*:string pathMatcher:string
+compute.HostStatus	runningInstances.*:string
+compute.HostsGetVersionRequest	sbomSelections.*:string
+compute.HostsListResponse	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HttpHeaderAction	requestHeadersToRemove.*:string responseHeadersToRemove.*:string
+compute.HttpHeaderMatch	exactMatch:string headerName:string prefixMatch:string regexMatch:string suffixMatch:string
+compute.HttpHeaderOption	headerName:string headerValue:string
+compute.HttpHealthCheck	creationTimestamp:string description:string host:string id:string kind:string name:string requestPath:string selfLink:string
+compute.HttpHealthCheckList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.HttpQueryParameterMatch	exactMatch:string name:string regexMatch:string
+compute.HttpRedirectAction	hostRedirect:string pathRedirect:string prefixRedirect:string redirectResponseCode:string
+compute.HttpRetryPolicy	retryConditions.*:string
+compute.HttpRouteRule	description:string service:string
+compute.HttpRouteRuleMatch	fullPathMatch:string pathTemplateMatch:string prefixMatch:string regexMatch:string
+compute.HttpsHealthCheck	creationTimestamp:string description:string host:string id:string kind:string name:string requestPath:string selfLink:string
+compute.HttpsHealthCheckList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.Image	architecture:string archiveSizeBytes:string creationTimestamp:string description:string diskSizeGb:string family:string id:string kind:string labelFingerprint:string labels.*:string labels:map licenseCodes.*:string licenses.*:string name:string rawDisk.containerType:string rawDisk.sha1Checksum:string rawDisk.source:string selfLink:string sourceDisk:string sourceDiskId:string sourceImage:string sourceImageId:string sourceSnapshot:string sourceSnapshotId:string sourceType:string status:string storageLocations.*:string
+compute.ImageList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ImageParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.Instance	cpuPlatform:string creationTimestamp:string description:string fingerprint:string hostname:string id:string keyRevocationActionType:string kind:string labelFingerprint:string labels.*:string labels:map lastStartTimestamp:string lastStopTimestamp:string lastSuspendedTimestamp:string localSsdEncryptionMode:string machineType:string minCpuPlatform:string name:string privateIpv6GoogleAccess:string resourcePolicies.*:string selfLink:string sourceMachineImage:string status:string statusMessage:string zone:string
+compute.InstanceAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceConsumptionData	instance:string
+compute.InstanceFlexibilityPolicy	instanceSelections:map
+compute.InstanceFlexibilityPolicyInstanceSelection	machineTypes.*:string rank:string
+compute.InstanceGroup	creationTimestamp:string description:string fingerprint:string id:string kind:string name:string network:string region:string selfLink:string subnetwork:string zone:string
+compute.InstanceGroupAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceGroupList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceGroupManager	baseInstanceName:string creationTimestamp:string description:string fingerprint:string id:string instanceGroup:string instanceTemplate:string kind:string listManagedInstancesResults:string name:string region:string selfLink:string targetPools.*:string zone:string
+compute.InstanceGroupManagerAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceGroupManagerAutoHealingPolicy	healthCheck:string
+compute.InstanceGroupManagerInstanceFlexibilityPolicy	instanceSelections:map
+compute.InstanceGroupManagerInstanceFlexibilityPolicyInstanceSelection	machineTypes.*:string
+compute.InstanceGroupManagerInstanceLifecyclePolicy	defaultActionOnFailure:string forceUpdateOnRepair:string onFailedHealthCheck:string
+compute.InstanceGroupManagerInstanceLifecyclePolicyOnRepair	allowChangingZone:string
+compute.InstanceGroupManagerList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceGroupManagerResizeRequest	creationTimestamp:string description:string id:string kind:string name:string region:string selfLink:string selfLinkWithId:string state:string zone:string
+compute.InstanceGroupManagerResizeRequestStatus	error.errors.*.code:string error.errors.*.location:string error.errors.*.message:string
+compute.InstanceGroupManagerResizeRequestStatusLastAttempt	error.errors.*.code:string error.errors.*.location:string error.errors.*.message:string
+compute.InstanceGroupManagerResizeRequestsListResponse	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceGroupManagerResourcePolicies	workloadPolicy:string
+compute.InstanceGroupManagerStandbyPolicy	mode:string
+compute.InstanceGroupManagerStatus	autoscaler:string
+compute.InstanceGroupManagerStatusAcceleratorTopology	acceleratorTopology:string state:string
+compute.InstanceGroupManagerStatusAcceleratorTopologyAcceleratorTopologyStateDetails	error.errors.*.code:string error.errors.*.location:string error.errors.*.message:string timestamp:string
+compute.InstanceGroupManagerStatusAllInstancesConfig	currentRevision:string
+compute.InstanceGroupManagerStatusBulkInstanceOperationLastProgressCheck	error.errors.*.code:string error.errors.*.location:string error.errors.*.message:string timestamp:string
+compute.InstanceGroupManagerTargetSizePolicy	mode:string
+compute.InstanceGroupManagerUpdatePolicy	instanceRedistributionType:string minimalAction:string mostDisruptiveAllowedAction:string replacementMethod:string type:string
+compute.InstanceGroupManagerVersion	instanceTemplate:string name:string
+compute.InstanceGroupManagersAbandonInstancesRequest	instances.*:string
+compute.InstanceGroupManagersApplyUpdatesRequest	instances.*:string minimalAction:string mostDisruptiveAllowedAction:string
+compute.InstanceGroupManagersDeleteInstancesRequest	instances.*:string
+compute.InstanceGroupManagersDeletePerInstanceConfigsReq	names.*:string
+compute.InstanceGroupManagersListErrorsResponse	nextPageToken:string
+compute.InstanceGroupManagersListManagedInstancesResponse	nextPageToken:string
+compute.InstanceGroupManagersListPerInstanceConfigsResp	nextPageToken:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceGroupManagersRecreateInstancesRequest	instances.*:string
+compute.InstanceGroupManagersResumeInstancesRequest	instances.*:string
+compute.InstanceGroupManagersScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceGroupManagersSetInstanceTemplateRequest	instanceTemplate:string
+compute.InstanceGroupManagersSetTargetPoolsRequest	fingerprint:string targetPools.*:string
+compute.InstanceGroupManagersStartInstancesRequest	instances.*:string
+compute.InstanceGroupManagersStopInstancesRequest	instances.*:string
+compute.InstanceGroupManagersSuspendInstancesRequest	instances.*:string
+compute.InstanceGroupsListInstances	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceGroupsListInstancesRequest	instanceState:string
+compute.InstanceGroupsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceGroupsSetNamedPortsRequest	fingerprint:string
+compute.InstanceList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceListReferrers	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceManagedByIgmError	timestamp:string
+compute.InstanceManagedByIgmErrorInstanceActionDetails	action:string instance:string
+compute.InstanceManagedByIgmErrorManagedInstanceError	code:string message:string
+compute.InstanceMoveRequest	destinationZone:string targetInstance:string
+compute.InstanceParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.InstanceProperties	description:string keyRevocationActionType:string labels.*:string labels:map localSsdEncryptionMode:string machineType:string minCpuPlatform:string privateIpv6GoogleAccess:string resourceManagerTags.*:string resourceManagerTags:map resourcePolicies.*:string
+compute.InstancePropertiesPatch	labels.*:string labels:map metadata.*:string metadata:map
+compute.InstanceReference	instance:string
+compute.InstanceSettings	fingerprint:string kind:string zone:string
+compute.InstanceSettingsMetadata	items.*:string items:map kind:string
+compute.InstanceTemplate	creationTimestamp:string description:string id:string kind:string name:string region:string selfLink:string sourceInstance:string
+compute.InstanceTemplateAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceTemplateList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceTemplatesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstanceWithNamedPorts	instance:string status:string
+compute.InstancesAddResourcePoliciesRequest	resourcePolicies.*:string
+compute.InstancesBulkInsertOperationMetadata	perLocationStatus:map
+compute.InstancesGetEffectiveFirewallsResponseEffectiveFirewallPolicy	displayName:string name:string shortName:string type:string
+compute.InstancesRemoveResourcePoliciesRequest	resourcePolicies.*:string
+compute.InstancesReportHostAsFaultyRequest	disruptionSchedule:string
+compute.InstancesReportHostAsFaultyRequestFaultReason	behavior:string description:string
+compute.InstancesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstancesSetLabelsRequest	labelFingerprint:string labels.*:string labels:map
+compute.InstancesSetMachineTypeRequest	machineType:string
+compute.InstancesSetMinCpuPlatformRequest	minCpuPlatform:string
+compute.InstancesSetNameRequest	currentName:string name:string
+compute.InstancesSetSecurityPolicyRequest	networkInterfaces.*:string securityPolicy:string
+compute.InstancesSetServiceAccountRequest	email:string scopes.*:string
+compute.InstantSnapshot	architecture:string creationTimestamp:string description:string diskSizeGb:string id:string kind:string labelFingerprint:string labels.*:string labels:map name:string region:string selfLink:string selfLinkWithId:string sourceDisk:string sourceDiskId:string sourceInstantSnapshotGroup:string sourceInstantSnapshotGroupId:string status:string zone:string
+compute.InstantSnapshotAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstantSnapshotGroup	creationTimestamp:string description:string id:string kind:string name:string region:string selfLink:string selfLinkWithId:string sourceConsistencyGroup:string status:string zone:string
+compute.InstantSnapshotGroupParameters	sourceInstantSnapshotGroup:string
+compute.InstantSnapshotGroupResourceStatus	consistencyMembershipResolutionTime:string
+compute.InstantSnapshotGroupSourceInfo	consistencyGroup:string consistencyGroupId:string
+compute.InstantSnapshotList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InstantSnapshotParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.InstantSnapshotResourceStatus	storageSizeBytes:string
+compute.InstantSnapshotsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.Int64RangeMatch	rangeEnd:string rangeStart:string
+compute.Interconnect	availableFeatures.*:string creationTimestamp:string customerName:string description:string effectiveLocation:string googleIpAddress:string googleReferenceId:string id:string interconnectAttachments.*:string interconnectGroups.*:string interconnectType:string kind:string labelFingerprint:string labels.*:string labels:map linkType:string location:string name:string nocContactEmail:string operationalStatus:string peerIpAddress:string remoteLocation:string requestedFeatures.*:string selfLink:string state:string subzone:string wireGroups.*:string
+compute.InterconnectApplicationAwareInterconnect	profileDescription:string
+compute.InterconnectApplicationAwareInterconnectBandwidthPercentage	trafficClass:string
+compute.InterconnectApplicationAwareInterconnectStrictPriorityPolicy	*:map
+compute.InterconnectAttachment	attachmentGroup:string bandwidth:string candidateCloudRouterIpAddress:string candidateCloudRouterIpv6Address:string candidateCustomerRouterIpAddress:string candidateCustomerRouterIpv6Address:string candidateIpv6Subnets.*:string candidateSubnets.*:string cloudRouterIpAddress:string cloudRouterIpv6Address:string cloudRouterIpv6InterfaceId:string creationTimestamp:string customerRouterIpAddress:string customerRouterIpv6Address:string customerRouterIpv6InterfaceId:string description:string edgeAvailabilityDomain:string encryption:string googleReferenceId:string id:string interconnect:string ipsecInternalAddresses.*:string kind:string labelFingerprint:string labels.*:string labels:map name:string operationalStatus:string pairingKey:string partnerAsn:string region:string remoteService:string router:string selfLink:string stackType:string state:string type:string
+compute.InterconnectAttachmentAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InterconnectAttachmentConfigurationConstraints	bgpMd5:string
+compute.InterconnectAttachmentGroup	attachments:map creationTimestamp:string description:string etag:string id:string interconnectGroup:string kind:string name:string selfLink:string
+compute.InterconnectAttachmentGroupAttachment	attachment:string
+compute.InterconnectAttachmentGroupConfiguredAvailabilitySLA	effectiveSla:string
+compute.InterconnectAttachmentGroupConfiguredAvailabilitySLAIntendedSlaBlockers	attachments.*:string blockerType:string documentationLink:string explanation:string metros.*:string regions.*:string zones.*:string
+compute.InterconnectAttachmentGroupIntent	availabilitySla:string
+compute.InterconnectAttachmentGroupLogicalStructureRegion	region:string
+compute.InterconnectAttachmentGroupLogicalStructureRegionMetro	metro:string
+compute.InterconnectAttachmentGroupLogicalStructureRegionMetroFacility	facility:string
+compute.InterconnectAttachmentGroupLogicalStructureRegionMetroFacilityZone	attachments.*:string zone:string
+compute.InterconnectAttachmentGroupsGetOperationalStatusResponse	etag:string
+compute.InterconnectAttachmentGroupsListResponse	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InterconnectAttachmentGroupsOperationalStatus	groupStatus:string
+compute.InterconnectAttachmentGroupsOperationalStatusAttachmentStatus	attachment:string isActive:string status:string
+compute.InterconnectAttachmentL2Forwarding	applianceMappings:map defaultApplianceIpAddress:string network:string tunnelEndpointIpAddress:string
+compute.InterconnectAttachmentL2ForwardingApplianceMapping	applianceIpAddress:string name:string
+compute.InterconnectAttachmentL2ForwardingApplianceMappingInnerVlanToApplianceMapping	innerApplianceIpAddress:string innerVlanTags.*:string
+compute.InterconnectAttachmentList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InterconnectAttachmentParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.InterconnectAttachmentPartnerMetadata	interconnectName:string partnerName:string portalUrl:string
+compute.InterconnectAttachmentsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InterconnectCircuitInfo	customerDemarcId:string googleCircuitId:string googleDemarcId:string
+compute.InterconnectDiagnostics	bundleAggregationType:string bundleOperationalStatus:string macAddress:string
+compute.InterconnectDiagnosticsARPEntry	ipAddress:string macAddress:string
+compute.InterconnectDiagnosticsLinkLACPStatus	googleSystemId:string neighborSystemId:string state:string
+compute.InterconnectDiagnosticsLinkOpticalPower	state:string
+compute.InterconnectDiagnosticsLinkStatus	circuitId:string googleDemarc:string operationalStatus:string
+compute.InterconnectDiagnosticsMacsecStatus	ckn:string
+compute.InterconnectGroup	creationTimestamp:string description:string etag:string id:string interconnects:map kind:string name:string selfLink:string
+compute.InterconnectGroupConfiguredTopologyCapability	supportedSla:string
+compute.InterconnectGroupConfiguredTopologyCapabilityIntendedCapabilityBlockers	blockerType:string documentationLink:string explanation:string facilities.*:string interconnects.*:string metros.*:string zones.*:string
+compute.InterconnectGroupIntent	topologyCapability:string
+compute.InterconnectGroupInterconnect	interconnect:string
+compute.InterconnectGroupPhysicalStructureMetros	metro:string
+compute.InterconnectGroupPhysicalStructureMetrosFacilities	facility:string
+compute.InterconnectGroupPhysicalStructureMetrosFacilitiesZones	interconnects.*:string zone:string
+compute.InterconnectGroupsCreateMembers	intentMismatchBehavior:string
+compute.InterconnectGroupsCreateMembersInterconnectInput	customerName:string description:string facility:string interconnectType:string linkType:string name:string nocContactEmail:string remoteLocation:string requestedFeatures.*:string
+compute.InterconnectGroupsGetOperationalStatusResponse	etag:string
+compute.InterconnectGroupsListResponse	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InterconnectGroupsOperationalStatus	groupStatus:string
+compute.InterconnectGroupsOperationalStatusInterconnectStatus	interconnect:string isActive:string
+compute.InterconnectList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InterconnectLocation	address:string availabilityZone:string availableFeatures.*:string availableLinkTypes.*:string city:string continent:string creationTimestamp:string description:string facilityProvider:string facilityProviderFacilityId:string id:string kind:string name:string peeringdbFacilityId:string selfLink:string singleRegionProductionCriticalPeerLocations.*:string status:string
+compute.InterconnectLocationCrossSiteInterconnectInfo	city:string
+compute.InterconnectLocationList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InterconnectLocationRegionInfo	expectedRttMs:string locationPresence:string region:string
+compute.InterconnectMacsecConfigPreSharedKey	cak:string ckn:string name:string startTime:string
+compute.InterconnectMacsecPreSharedKey	name:string startTime:string
+compute.InterconnectOutageNotification	affectedCircuits.*:string description:string endTime:string issueType:string name:string source:string startTime:string state:string
+compute.InterconnectParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.InterconnectRemoteLocation	address:string city:string continent:string creationTimestamp:string description:string facilityProvider:string facilityProviderFacilityId:string id:string kind:string lacp:string name:string peeringdbFacilityId:string remoteService:string selfLink:string status:string
+compute.InterconnectRemoteLocationConstraints	portPairRemoteLocation:string portPairVlan:string
+compute.InterconnectRemoteLocationList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.InterconnectRemoteLocationPermittedConnections	interconnectLocation:string
+compute.InterconnectsGetMacsecConfigResponse	etag:string
+compute.License	allowedReplacementLicenses.*:string creationTimestamp:string description:string id:string incompatibleLicenses.*:string kind:string licenseCode:string name:string requiredCoattachedLicenses.*:string selfLink:string selfLinkWithId:string updateTimestamp:string
+compute.LicenseCode	allowedReplacementLicenses.*:string creationTimestamp:string description:string id:string incompatibleLicenses.*:string kind:string name:string requiredCoattachedLicenses.*:string selfLink:string state:string updateTimestamp:string
+compute.LicenseCodeLicenseAlias	description:string selfLink:string
+compute.LicenseParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.LicenseResourceCommitment	amount:string coresPerLicense:string license:string
+compute.LicensesListResponse	id:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ListInstantSnapshotGroups	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.LocalDisk	diskType:string
+compute.LocalizedMessage	locale:string message:string
+compute.LocationPolicy	locations:map targetShape:string
+compute.LocationPolicyLocation	preference:string
+compute.LocationPolicyZoneConfiguration	zone:string
+compute.MachineImage	creationTimestamp:string description:string id:string kind:string labelFingerprint:string labels.*:string labels:map name:string selfLink:string sourceInstance:string status:string storageLocations.*:string totalStorageBytes:string
+compute.MachineImageList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.MachineImageParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.MachineType	accelerators.*.guestAcceleratorType:string architecture:string creationTimestamp:string description:string id:string kind:string maximumPersistentDisksSizeGb:string name:string selfLink:string zone:string
+compute.MachineTypeAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.MachineTypeList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.MachineTypesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ManagedInstance	currentAction:string id:string instance:string instanceStatus:string name:string
+compute.ManagedInstanceInstanceHealth	detailedHealthState:string healthCheck:string
+compute.ManagedInstanceLastAttempt	errors.errors.*.code:string errors.errors.*.location:string errors.errors.*.message:string
+compute.ManagedInstancePropertiesFromFlexibilityPolicy	machineType:string
+compute.ManagedInstanceScheduling	gracefulShutdownTimestamp:string terminationTimestamp:string
+compute.ManagedInstanceShutdownDetails	requestTimestamp:string
+compute.ManagedInstanceVersion	instanceTemplate:string name:string
+compute.Metadata	fingerprint:string items.*.key:string items.*.value:string kind:string
+compute.MetadataFilter	filterMatchCriteria:string
+compute.MetadataFilterLabelMatch	name:string value:string
+compute.NamedPort	name:string
+compute.NamedSet	description:string fingerprint:string name:string type:string
+compute.NatIpInfo	natName:string
+compute.NatIpInfoNatIpInfoMapping	mode:string natIp:string usage:string
+compute.Network	IPv4Range:string creationTimestamp:string description:string firewallPolicy:string gatewayIPv4:string id:string internalIpv6Range:string kind:string name:string networkFirewallPolicyEnforcementOrder:string networkProfile:string selfLink:string selfLinkWithId:string subnetworks.*:string
+compute.NetworkAttachment	connectionPreference:string creationTimestamp:string description:string fingerprint:string id:string kind:string name:string network:string producerAcceptLists.*:string producerRejectLists.*:string region:string selfLink:string selfLinkWithId:string subnetworks.*:string
+compute.NetworkAttachmentAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkAttachmentConnectedEndpoint	ipAddress:string ipv6Address:string projectIdOrNum:string secondaryIpCidrRanges.*:string serviceClassId:string status:string subnetwork:string subnetworkCidrRange:string
+compute.NetworkAttachmentList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkAttachmentsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkEdgeSecurityService	creationTimestamp:string description:string fingerprint:string id:string kind:string name:string region:string securityPolicy:string selfLink:string selfLinkWithId:string
+compute.NetworkEdgeSecurityServiceAggregatedList	etag:string id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkEdgeSecurityServicesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkEndpoint	annotations.*:string annotations:map fqdn:string instance:string ipAddress:string ipv6Address:string
+compute.NetworkEndpointGroup	annotations.*:string annotations:map creationTimestamp:string description:string id:string kind:string name:string network:string networkEndpointType:string pscTargetService:string region:string selfLink:string subnetwork:string zone:string
+compute.NetworkEndpointGroupAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkEndpointGroupAppEngine	service:string urlMask:string version:string
+compute.NetworkEndpointGroupCloudFunction	function:string urlMask:string
+compute.NetworkEndpointGroupCloudRun	service:string tag:string urlMask:string
+compute.NetworkEndpointGroupList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkEndpointGroupPscData	consumerPscAddress:string pscConnectionId:string pscConnectionStatus:string
+compute.NetworkEndpointGroupsListEndpointsRequest	healthStatus:string
+compute.NetworkEndpointGroupsListNetworkEndpoints	id:string kind:string nextPageToken:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkEndpointGroupsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkFirewallPolicyAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkInterface	fingerprint:string igmpQuery:string ipv6AccessType:string ipv6Address:string kind:string name:string network:string networkAttachment:string networkIP:string nicType:string parentNicName:string serviceClassId:string stackType:string subnetwork:string
+compute.NetworkList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.NetworkPeering	name:string network:string stackType:string state:string stateDetails:string updateStrategy:string
+compute.NetworkPeeringConnectionStatus	updateStrategy:string
+compute.NetworkPeeringConnectionStatusConsensusState	deleteStatus:string updateStatus:string
+compute.NetworkPeeringConnectionStatusTrafficConfiguration	stackType:string
+compute.NetworkPerformanceConfig	totalEgressBandwidthTier:string
+compute.NetworkProfile	creationTimestamp:string description:string id:string kind:string name:string selfLink:string selfLinkWithId:string
+compute.NetworkProfileLocation	name:string scope:string
+compute.NetworkProfileNetworkFeatures	addressPurposes.*:string allowAddressCreation:string allowAliasIpRanges:string allowAutoModeSubnet:string allowClassDFirewalls:string allowCloudNat:string allowCloudRouter:string allowDefaultNicAttachment:string allowExternalIpAccess:string allowFirewallPolicy:string allowInterconnect:string allowIpForwarding:string allowLoadBalancing:string allowMultiNicInSameNetwork:string allowMultiNicInSameSubnetwork:string allowMulticast:string allowNcc:string allowNetworkMigration:string allowPacketMirroring:string allowPrivateGoogleAccess:string allowPsc:string allowSameNetworkUnicast:string allowStaticRoutes:string allowSubInterfaces:string allowSubnetworkCreation:string allowVpcFirewallRules:string allowVpcPeering:string allowVpn:string firewallPolicyTypes.*:string interfaceTypes.*:string multicast:string predefinedNetworkInternalIpv6Range:string subnetPurposes.*:string subnetStackTypes.*:string subnetworkPurposes.*:string subnetworkStackTypes.*:string unicast:string
+compute.NetworkProfileNetworkFeaturesPredefinedSubnetworkRange	ipv6Range:string namePrefix:string
+compute.NetworkProfileProfileType	networkType:string rdmaSubtype:string ullSubtype:string vpcSubtype:string
+compute.NetworkProfilesListResponse	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NetworkRoutingConfig	bgpBestPathSelectionMode:string bgpInterRegionCost:string effectiveBgpInterRegionCost:string routingMode:string
+compute.NetworksAddPeeringRequest	name:string peerNetwork:string
+compute.NetworksCancelRequestRemovePeeringRequest	name:string
+compute.NetworksGetEffectiveFirewallsResponseEffectiveFirewallPolicy	displayName:string name:string shortName:string type:string
+compute.NetworksRemovePeeringRequest	name:string
+compute.NetworksRequestRemovePeeringRequest	name:string
+compute.NodeGroup	creationTimestamp:string description:string fingerprint:string id:string kind:string locationHint:string maintenanceInterval:string maintenancePolicy:string name:string nodeTemplate:string selfLink:string status:string zone:string
+compute.NodeGroupAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NodeGroupAutoscalingPolicy	mode:string
+compute.NodeGroupList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NodeGroupMaintenanceWindow	startTime:string
+compute.NodeGroupNode	cpuOvercommitType:string instances.*:string name:string nodeType:string serverId:string status:string
+compute.NodeGroupsDeleteNodesRequest	nodes.*:string
+compute.NodeGroupsListNodes	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NodeGroupsPerformMaintenanceRequest	nodes.*:string startTime:string
+compute.NodeGroupsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NodeGroupsSetNodeTemplateRequest	nodeTemplate:string
+compute.NodeGroupsSimulateMaintenanceEventRequest	nodes.*:string
+compute.NodeTemplate	cpuOvercommitType:string creationTimestamp:string description:string id:string kind:string name:string nodeAffinityLabels.*:string nodeAffinityLabels:map nodeType:string region:string selfLink:string status:string statusMessage:string
+compute.NodeTemplateAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NodeTemplateList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NodeTemplateNodeTypeFlexibility	cpus:string localSsd:string memory:string
+compute.NodeTemplatesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NodeType	cpuPlatform:string creationTimestamp:string description:string id:string kind:string name:string selfLink:string zone:string
+compute.NodeTypeAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NodeTypeList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NodeTypesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NotificationEndpoint	creationTimestamp:string description:string id:string kind:string name:string region:string selfLink:string
+compute.NotificationEndpointAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NotificationEndpointGrpcSettings	authority:string endpoint:string payloadName:string
+compute.NotificationEndpointList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.NotificationEndpointsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.Operation	clientOperationId:string creationTimestamp:string description:string endTime:string error.errors.*.code:string error.errors.*.location:string error.errors.*.message:string httpErrorMessage:string id:string insertTime:string kind:string name:string operationGroupId:string operationType:string region:string selfLink:string startTime:string status:string statusMessage:string targetId:string targetLink:string user:string warnings.*.code:string warnings.*.data.*.key:string warnings.*.data.*.value:string warnings.*.message:string zone:string
+compute.OperationAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.OperationList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.OperationsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.OrganizationSecurityPoliciesListAssociationsResponse	kind:string
+compute.PacketIntervals	avgMs:string duration:string maxMs:string minMs:string numIntervals:string type:string
+compute.PacketMirroring	creationTimestamp:string description:string enable:string id:string kind:string name:string region:string selfLink:string
+compute.PacketMirroringAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.PacketMirroringFilter	IPProtocols.*:string cidrRanges.*:string direction:string
+compute.PacketMirroringForwardingRuleInfo	canonicalUrl:string url:string
+compute.PacketMirroringList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.PacketMirroringMirroredResourceInfo	tags.*:string
+compute.PacketMirroringMirroredResourceInfoInstanceInfo	canonicalUrl:string url:string
+compute.PacketMirroringMirroredResourceInfoSubnetInfo	canonicalUrl:string url:string
+compute.PacketMirroringNetworkInfo	canonicalUrl:string url:string
+compute.PacketMirroringsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.PathMatcher	defaultService:string description:string name:string
+compute.PathRule	paths.*:string service:string
+compute.PerInstanceConfig	fingerprint:string name:string status:string
+compute.PeriodicPartialMaintenanceSchedule	subType:string targetResource:string type:string
+compute.Policy	etag:string
+compute.PreservedState	disks:map externalIPs:map internalIPs:map metadata.*:string metadata:map
+compute.PreservedStatePreservedDisk	autoDelete:string mode:string source:string
+compute.PreservedStatePreservedNetworkIp	autoDelete:string
+compute.PreservedStatePreservedNetworkIpIpAddress	address:string literal:string
+compute.PreviewFeature	activationStatus:string creationTimestamp:string description:string id:string kind:string name:string selfLink:string
+compute.PreviewFeatureList	etag:string id:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.PreviewFeatureRolloutOperationRolloutInput	name:string predefinedRolloutPlan:string
+compute.PreviewFeatureStatus	description:string helpLink:string
+compute.PreviewFeatureStatusReleaseStatus	stage:string
+compute.Project	cloudArmorTier:string creationTimestamp:string defaultNetworkTier:string defaultServiceAccount:string description:string enabledFeatures.*:string id:string kind:string name:string selfLink:string vmDnsSetting:string xpnProjectStatus:string
+compute.ProjectsGetXpnResources	kind:string nextPageToken:string
+compute.ProjectsListXpnHostsRequest	organization:string
+compute.ProjectsSetCloudArmorTierRequest	cloudArmorTier:string
+compute.ProjectsSetDefaultNetworkTierRequest	networkTier:string
+compute.PublicAdvertisedPrefix	byoipApiVersion:string creationTimestamp:string description:string dnsVerificationIp:string fingerprint:string id:string ipCidrRange:string ipv6AccessType:string kind:string name:string pdpScope:string selfLink:string sharedSecret:string status:string
+compute.PublicAdvertisedPrefixList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.PublicAdvertisedPrefixPublicDelegatedPrefix	ipRange:string name:string project:string region:string status:string
+compute.PublicDelegatedPrefix	byoipApiVersion:string creationTimestamp:string description:string fingerprint:string id:string ipCidrRange:string ipv6AccessType:string kind:string mode:string name:string parentPrefix:string region:string selfLink:string status:string
+compute.PublicDelegatedPrefixAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.PublicDelegatedPrefixList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.PublicDelegatedPrefixPublicDelegatedSubPrefix	delegateeProject:string description:string ipCidrRange:string ipv6AccessType:string mode:string name:string region:string status:string
+compute.PublicDelegatedPrefixesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.Quota	metric:string owner:string
+compute.QuotaExceededInfo	dimensions.*:string dimensions:map limitName:string metricName:string rolloutStatus:string
+compute.Reference	kind:string referenceType:string referrer:string target:string
+compute.Region	creationTimestamp:string description:string id:string kind:string name:string quotaStatusWarning.code:string quotaStatusWarning.data.*.key:string quotaStatusWarning.data.*.value:string quotaStatusWarning.message:string selfLink:string status:string zones.*:string
+compute.RegionAddressesMoveRequest	description:string destinationAddress:string
+compute.RegionAutoscalerList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RegionDiskTypeList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RegionDiskUpdateKmsKeyRequest	kmsKeyName:string
+compute.RegionDisksAddResourcePoliciesRequest	resourcePolicies.*:string
+compute.RegionDisksRemoveResourcePoliciesRequest	resourcePolicies.*:string
+compute.RegionDisksResizeRequest	sizeGb:string
+compute.RegionDisksStartAsyncReplicationRequest	asyncSecondaryDisk:string
+compute.RegionInstanceGroupList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RegionInstanceGroupManagerDeleteInstanceConfigReq	names.*:string
+compute.RegionInstanceGroupManagerList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RegionInstanceGroupManagerResizeRequestsListResponse	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RegionInstanceGroupManagersAbandonInstancesRequest	instances.*:string
+compute.RegionInstanceGroupManagersApplyUpdatesRequest	instances.*:string minimalAction:string mostDisruptiveAllowedAction:string
+compute.RegionInstanceGroupManagersDeleteInstancesRequest	instances.*:string
+compute.RegionInstanceGroupManagersListErrorsResponse	nextPageToken:string
+compute.RegionInstanceGroupManagersListInstanceConfigsResp	nextPageToken:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RegionInstanceGroupManagersListInstancesResponse	nextPageToken:string
+compute.RegionInstanceGroupManagersRecreateRequest	instances.*:string
+compute.RegionInstanceGroupManagersResumeInstancesRequest	instances.*:string
+compute.RegionInstanceGroupManagersSetTargetPoolsRequest	fingerprint:string targetPools.*:string
+compute.RegionInstanceGroupManagersSetTemplateRequest	instanceTemplate:string
+compute.RegionInstanceGroupManagersStartInstancesRequest	instances.*:string
+compute.RegionInstanceGroupManagersStopInstancesRequest	instances.*:string
+compute.RegionInstanceGroupManagersSuspendInstancesRequest	instances.*:string
+compute.RegionInstanceGroupsListInstances	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RegionInstanceGroupsListInstancesRequest	instanceState:string portName:string
+compute.RegionInstanceGroupsSetNamedPortsRequest	fingerprint:string
+compute.RegionList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RegionNetworkFirewallPoliciesGetEffectiveFirewallsResponseEffectiveFirewallPolicy	displayName:string name:string type:string
+compute.RegionSetLabelsRequest	labelFingerprint:string labels.*:string labels:map
+compute.RegionSetPolicyRequest	etag:string
+compute.RegionSnapshotUpdateKmsKeyRequest	kmsKeyName:string
+compute.RegionTargetHttpsProxiesSetSslCertificatesRequest	sslCertificates.*:string
+compute.ReliabilityRisk	creationTimestamp:string description:string id:string kind:string name:string selfLink:string selfLinkWithId:string
+compute.ReliabilityRisksListResponse	etag:string id:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RequestMirrorPolicy	backendService:string
+compute.Reservation	commitment:string confidentialComputeType:string creationTimestamp:string deleteAtTime:string deploymentType:string description:string earlyAccessMaintenance:string id:string kind:string linkedCommitments.*:string name:string protectionTier:string resourcePolicies.*:string resourcePolicies:map schedulingType:string selfLink:string status:string zone:string
+compute.ReservationAdvancedDeploymentControl	reservationOperationalMode:string
+compute.ReservationAffinity	consumeReservationType:string key:string values.*:string
+compute.ReservationAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ReservationBlock	creationTimestamp:string id:string kind:string name:string selfLink:string selfLinkWithId:string status:string zone:string
+compute.ReservationBlockHealthInfo	healthStatus:string
+compute.ReservationBlockPhysicalTopology	block:string cluster:string
+compute.ReservationBlockPhysicalTopologyInstance	instanceId:string projectId:string
+compute.ReservationBlockPhysicalTopologyInstancePhysicalHostTopology	host:string subBlock:string
+compute.ReservationBlocksListResponse	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ReservationList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ReservationParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.ReservationSlot	creationTimestamp:string id:string kind:string name:string selfLink:string selfLinkWithId:string state:string zone:string
+compute.ReservationSlotPhysicalTopology	block:string cluster:string host:string subBlock:string
+compute.ReservationSlotStatus	rdmaIpAddresses.*:string runningInstances.*:string
+compute.ReservationSlotsGetVersionRequest	sbomSelections.*:string
+compute.ReservationSlotsListResponse	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ReservationSubBlock	creationTimestamp:string id:string kind:string name:string selfLink:string selfLinkWithId:string status:string zone:string
+compute.ReservationSubBlockHealthInfo	healthStatus:string
+compute.ReservationSubBlockPhysicalTopology	block:string cluster:string subBlock:string
+compute.ReservationSubBlocksGetVersionRequest	sbomSelections.*:string
+compute.ReservationSubBlocksListResponse	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ReservationSubBlocksReportFaultyRequest	disruptionSchedule:string failureComponent:string
+compute.ReservationSubBlocksReportFaultyRequestFaultReason	behavior:string description:string
+compute.ReservationsBlocksPerformMaintenanceRequest	maintenanceScope:string
+compute.ReservationsPerformMaintenanceRequest	maintenanceScope:string
+compute.ReservationsResizeRequest	specificSkuCount:string
+compute.ReservationsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ResourceCommitment	acceleratorType:string amount:string type:string
+compute.ResourceGroupReference	group:string
+compute.ResourceMetadata	apiVersion:string resourceType:string
+compute.ResourcePoliciesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ResourcePolicy	creationTimestamp:string description:string id:string kind:string name:string region:string selfLink:string status:string
+compute.ResourcePolicyAggregatedList	etag:string id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ResourcePolicyDailyCycle	duration:string startTime:string
+compute.ResourcePolicyDiskConsistencyGroupPolicy	*:map
+compute.ResourcePolicyGroupPlacementPolicy	acceleratorTopologyMode:string collocation:string gpuTopology:string
+compute.ResourcePolicyHourlyCycle	duration:string startTime:string
+compute.ResourcePolicyInstanceSchedulePolicy	expirationTime:string startTime:string timeZone:string
+compute.ResourcePolicyInstanceSchedulePolicySchedule	schedule:string
+compute.ResourcePolicyList	etag:string id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ResourcePolicyResourceStatusInstanceSchedulePolicyStatus	lastRunStartTime:string nextRunStartTime:string
+compute.ResourcePolicySnapshotSchedulePolicyRetentionPolicy	onSourceDiskDelete:string
+compute.ResourcePolicySnapshotSchedulePolicySnapshotProperties	chainName:string labels.*:string labels:map storageLocations.*:string
+compute.ResourcePolicyWeeklyCycleDayOfWeek	day:string duration:string startTime:string
+compute.ResourcePolicyWorkloadPolicy	acceleratorTopology:string acceleratorTopologyMode:string maxTopologyDistance:string type:string
+compute.ResourceStatus	physicalHost:string
+compute.ResourceStatusEffectiveInstanceMetadata	vmDnsSettingMetadataValue:string
+compute.ResourceStatusPhysicalHostTopology	block:string cluster:string host:string subblock:string
+compute.ResourceStatusPhysicalHostTopologyAdditionalAttributes	acceleratorTopologyIds.*:string acceleratorTopologyIds:map
+compute.ResourceStatusReservationConsumptionInfo	consumedReservation:string consumedReservationBlock:string consumedReservationSubBlock:string
+compute.ResourceStatusScheduling	gracefulShutdownTimestamp:string terminationTimestamp:string
+compute.ResourceStatusShutdownDetails	requestTimestamp:string stopState:string targetState:string
+compute.RiskDetails	duration:string lastUpdateTimestamp:string severity:string type:string
+compute.RiskDetailsGlobalDnsInsight	queryObservationWindow:string riskyQueryCount:string totalQueryCount:string
+compute.RiskRecommendation	content:string referenceUrl:string
+compute.Rollout	cancellationTime:string completionTime:string creationTimestamp:string currentWaveNumber:string description:string etag:string id:string kind:string name:string pauseTime:string resumeTime:string rolloutPlan:string selfLink:string selfLinkWithId:string state:string
+compute.RolloutPlan	creationTimestamp:string description:string id:string kind:string locationScope:string name:string selfLink:string selfLinkWithId:string
+compute.RolloutPlanWave	displayName:string number:string
+compute.RolloutPlanWaveOrchestrationOptions	maxConcurrentLocations:string maxConcurrentResourcesPerLocation:string
+compute.RolloutPlanWaveOrchestrationOptionsDelay	delimiter:string duration:string type:string
+compute.RolloutPlanWaveSelectorLocationSelector	includedLocations.*:string
+compute.RolloutPlanWaveSelectorResourceHierarchySelector	includedFolders.*:string includedOrganizations.*:string includedProjects.*:string
+compute.RolloutPlanWaveValidation	type:string
+compute.RolloutPlanWaveValidationTimeBasedValidationMetadata	waitDuration:string
+compute.RolloutPlansListResponse	etag:string id:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RolloutRolloutEntityOrchestratedEntity	conflictBehavior:string orchestrationAction:string orchestrationSource:string
+compute.RolloutWaveDetails	waveDisplayName:string waveNumber:string
+compute.RolloutWaveDetailsOrchestratedWaveDetails	completedResourcesCount:string estimatedCompletionTime:string estimatedTotalResourcesCount:string failedLocations.*:string failedResourcesCount:string locationStatus:map
+compute.RolloutWaveDetailsOrchestratedWaveDetailsLocationStatus	state:string
+compute.RolloutsListResponse	etag:string id:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.Route	creationTimestamp:string description:string destRange:string id:string kind:string name:string network:string nextHopGateway:string nextHopHub:string nextHopIlb:string nextHopInstance:string nextHopInterconnectAttachment:string nextHopIp:string nextHopNetwork:string nextHopOrigin:string nextHopPeering:string nextHopVpnTunnel:string routeStatus:string routeType:string selfLink:string tags.*:string warnings.*.code:string warnings.*.data.*.key:string warnings.*.data.*.value:string warnings.*.message:string
+compute.RouteAsPath	pathSegmentType:string
+compute.RouteList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RouteParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.RoutePolicy	description:string fingerprint:string name:string type:string
+compute.Router	creationTimestamp:string description:string id:string kind:string name:string nccGateway:string network:string region:string selfLink:string
+compute.RouterAdvertisedIpRange	description:string range:string
+compute.RouterAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RouterBgp	advertiseMode:string advertisedGroups.*:string identifierRange:string
+compute.RouterBgpPeer	advertiseMode:string advertisedGroups.*:string enable:string exportPolicies.*:string importPolicies.*:string interfaceName:string ipAddress:string ipv4NexthopAddress:string ipv6NexthopAddress:string managementType:string md5AuthenticationKeyName:string name:string peerIpAddress:string peerIpv4NexthopAddress:string peerIpv6NexthopAddress:string routerApplianceInstance:string
+compute.RouterBgpPeerBfd	sessionInitializationMode:string
+compute.RouterBgpPeerCustomLearnedIpRange	range:string
+compute.RouterInterface	ipRange:string ipVersion:string linkedInterconnectAttachment:string linkedVpnTunnel:string managementType:string name:string privateIpAddress:string redundantInterface:string subnetwork:string
+compute.RouterList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RouterMd5AuthenticationKey	key:string name:string
+compute.RouterNat	autoNetworkTier:string drainNatIps.*:string endpointTypes.*:string name:string natIpAllocateOption:string natIps.*:string sourceSubnetworkIpRangesToNat64:string sourceSubnetworkIpRangesToNat:string type:string
+compute.RouterNatLogConfig	filter:string
+compute.RouterNatRule	description:string match:string
+compute.RouterNatRuleAction	sourceNatActiveIps.*:string sourceNatActiveRanges.*:string sourceNatDrainIps.*:string sourceNatDrainRanges.*:string
+compute.RouterNatSubnetworkToNat	name:string secondaryIpRangeNames.*:string sourceIpRangesToNat.*:string
+compute.RouterNatSubnetworkToNat64	name:string
+compute.RouterParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.RouterStatus	nccGateway:string network:string
+compute.RouterStatusBgpPeerStatus	ipAddress:string ipv4NexthopAddress:string ipv6NexthopAddress:string linkedVpnTunnel:string name:string peerIpAddress:string peerIpv4NexthopAddress:string peerIpv6NexthopAddress:string routerApplianceInstance:string state:string status:string statusReason:string uptime:string uptimeSeconds:string
+compute.RouterStatusNatStatus	autoAllocatedNatIps.*:string drainAutoAllocatedNatIps.*:string drainUserAllocatedNatIps.*:string name:string userAllocatedNatIpResources.*:string userAllocatedNatIps.*:string
+compute.RouterStatusNatStatusNatRuleStatus	activeNatIps.*:string drainNatIps.*:string
+compute.RouterStatusResponse	kind:string
+compute.RoutersGetNamedSetResponse	etag:string
+compute.RoutersListBgpRoutes	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RoutersListNamedSets	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RoutersListRoutePolicies	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.RoutersScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SSLHealthCheck	portName:string portSpecification:string proxyHeader:string request:string response:string
+compute.SavedAttachedDisk	deviceName:string diskSizeGb:string diskType:string interface:string kind:string licenses.*:string mode:string source:string storageBytes:string storageBytesStatus:string type:string
+compute.SavedDisk	architecture:string kind:string sourceDisk:string storageBytes:string storageBytesStatus:string
+compute.ScalingScheduleStatus	lastStartTime:string nextStartTime:string state:string
+compute.Scheduling	instanceTerminationAction:string locationHint:string onHostMaintenance:string provisioningModel:string terminationTime:string
+compute.SchedulingNodeAffinity	key:string operator:string values.*:string
+compute.Screenshot	contents:string kind:string
+compute.SecurityPoliciesAggregatedList	etag:string id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SecurityPoliciesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SecurityPolicy	creationTimestamp:string description:string fingerprint:string id:string kind:string labelFingerprint:string labels.*:string labels:map name:string parent:string region:string selfLink:string shortName:string type:string
+compute.SecurityPolicyAdaptiveProtectionConfigLayer7DdosDefenseConfig	ruleVisibility:string
+compute.SecurityPolicyAdaptiveProtectionConfigLayer7DdosDefenseConfigThresholdConfig	name:string
+compute.SecurityPolicyAdaptiveProtectionConfigLayer7DdosDefenseConfigThresholdConfigTrafficGranularityConfig	type:string value:string
+compute.SecurityPolicyAdvancedOptionsConfig	jsonParsing:string logLevel:string requestBodyInspectionSize:string userIpRequestHeaders.*:string
+compute.SecurityPolicyAdvancedOptionsConfigJsonCustomConfig	contentTypes.*:string
+compute.SecurityPolicyAssociation	attachmentId:string displayName:string excludedFolders.*:string excludedProjects.*:string name:string securityPolicyId:string shortName:string
+compute.SecurityPolicyDdosProtectionConfig	ddosAdaptiveProtection:string ddosProtection:string
+compute.SecurityPolicyList	id:string kind:string nextPageToken:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SecurityPolicyRecaptchaOptionsConfig	redirectSiteKey:string
+compute.SecurityPolicyReference	securityPolicy:string
+compute.SecurityPolicyRule	action:string description:string kind:string
+compute.SecurityPolicyRuleHttpHeaderActionHttpHeaderOption	headerName:string headerValue:string
+compute.SecurityPolicyRuleMatcher	versionedExpr:string
+compute.SecurityPolicyRuleMatcherConfig	srcIpRanges.*:string
+compute.SecurityPolicyRuleMatcherExprOptionsRecaptchaOptions	actionTokenSiteKeys.*:string sessionTokenSiteKeys.*:string
+compute.SecurityPolicyRuleNetworkMatcher	destIpRanges.*:string destPorts.*:string ipProtocols.*:string srcIpRanges.*:string srcPorts.*:string srcRegionCodes.*:string
+compute.SecurityPolicyRuleNetworkMatcherUserDefinedFieldMatch	name:string values.*:string
+compute.SecurityPolicyRulePreconfiguredWafConfigExclusion	targetRuleIds.*:string targetRuleSet:string
+compute.SecurityPolicyRulePreconfiguredWafConfigExclusionFieldParams	op:string val:string
+compute.SecurityPolicyRuleRateLimitOptions	conformAction:string enforceOnKey:string enforceOnKeyName:string exceedAction:string
+compute.SecurityPolicyRuleRateLimitOptionsEnforceOnKeyConfig	enforceOnKeyName:string enforceOnKeyType:string
+compute.SecurityPolicyRuleRedirectOptions	target:string type:string
+compute.SecurityPolicyUserDefinedField	base:string mask:string name:string
+compute.SecuritySettings	clientTlsPolicy:string subjectAltNames.*:string
+compute.SerialPortOutput	contents:string kind:string next:string selfLink:string start:string
+compute.ServerBinding	type:string
+compute.ServiceAccount	email:string scopes.*:string
+compute.ServiceAttachment	connectionPreference:string consumerRejectLists.*:string creationTimestamp:string description:string domainNames.*:string fingerprint:string id:string kind:string metadata.*:string metadata:map name:string natSubnets.*:string producerForwardingRule:string region:string selfLink:string targetService:string
+compute.ServiceAttachmentAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ServiceAttachmentConnectedEndpoint	consumerNetwork:string endpoint:string endpointWithId:string natIps.*:string pscConnectionId:string status:string
+compute.ServiceAttachmentConsumerProjectLimit	endpointUrl:string networkUrl:string projectIdOrNum:string
+compute.ServiceAttachmentList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ServiceAttachmentsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SetCommonInstanceMetadataOperationMetadata	clientOperationId:string perLocationOperations:map
+compute.SetCommonInstanceMetadataOperationMetadataPerLocationOperationInfo	state:string
+compute.ShareSettings	projectMap:map shareType:string
+compute.ShareSettingsProjectConfig	projectId:string
+compute.ShieldedInstanceIdentity	kind:string
+compute.ShieldedInstanceIdentityEntry	ekCert:string ekPub:string
+compute.SignedUrlKey	keyName:string keyValue:string
+compute.Snapshot	architecture:string chainName:string creationSizeBytes:string creationTimestamp:string description:string diskSizeGb:string downloadBytes:string id:string kind:string labelFingerprint:string labels.*:string labels:map licenseCodes.*:string licenses.*:string locationHint:string name:string region:string selfLink:string snapshotGroupId:string snapshotGroupName:string snapshotType:string sourceDisk:string sourceDiskForRecoveryCheckpoint:string sourceDiskId:string sourceInstantSnapshot:string sourceInstantSnapshotId:string sourceSnapshotSchedulePolicy:string sourceSnapshotSchedulePolicyId:string status:string storageBytes:string storageBytesStatus:string storageLocations.*:string
+compute.SnapshotGroupParameters	replicaZones.*:string sourceSnapshotGroup:string type:string
+compute.SnapshotList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SnapshotParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.SnapshotSettingsAccessLocation	locations:map policy:string
+compute.SnapshotSettingsAccessLocationAccessLocationPreference	region:string
+compute.SnapshotSettingsStorageLocationSettings	locations:map policy:string
+compute.SnapshotSettingsStorageLocationSettingsStorageLocationPreference	name:string
+compute.SnapshotUpdateKmsKeyRequest	kmsKeyName:string
+compute.SourceDiskEncryptionKey	sourceDisk:string
+compute.SourceInstanceProperties	description:string keyRevocationActionType:string labels.*:string labels:map machineType:string minCpuPlatform:string postKeyRevocationActionType:string
+compute.SslCertificate	certificate:string creationTimestamp:string description:string expireTime:string id:string kind:string name:string privateKey:string region:string selfLink:string subjectAlternativeNames.*:string type:string
+compute.SslCertificateAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SslCertificateList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SslCertificateManagedSslCertificate	domainStatus.*:string domainStatus:map domains.*:string status:string
+compute.SslCertificateSelfManagedSslCertificate	certificate:string privateKey:string
+compute.SslCertificatesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SslPoliciesAggregatedList	etag:string id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SslPoliciesList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SslPoliciesListAvailableFeaturesResponse	features.*:string
+compute.SslPoliciesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SslPolicy	creationTimestamp:string customFeatures.*:string description:string enabledFeatures.*:string fingerprint:string id:string kind:string minTlsVersion:string name:string postQuantumKeyExchange:string profile:string region:string selfLink:string warnings.*.code:string warnings.*.data.*.key:string warnings.*.data.*.value:string warnings.*.message:string
+compute.SslPolicyReference	sslPolicy:string
+compute.StatefulPolicyPreservedState	disks:map externalIPs:map internalIPs:map
+compute.StatefulPolicyPreservedStateDiskDevice	autoDelete:string
+compute.StatefulPolicyPreservedStateNetworkIp	autoDelete:string
+compute.Status	details.*:map message:string
+compute.StoragePool	capacityProvisioningType:string creationTimestamp:string description:string id:string kind:string labelFingerprint:string labels.*:string labels:map name:string performanceProvisioningType:string poolProvisionedCapacityGb:string poolProvisionedIops:string poolProvisionedThroughput:string selfLink:string selfLinkWithId:string state:string storagePoolType:string zone:string
+compute.StoragePoolAggregatedList	etag:string id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.StoragePoolDisk	attachedInstances.*:string creationTimestamp:string disk:string name:string provisionedIops:string provisionedThroughput:string resourcePolicies.*:string sizeGb:string status:string type:string usedBytes:string
+compute.StoragePoolExapoolProvisionedCapacityGb	capacityOptimized:string readOptimized:string writeOptimized:string
+compute.StoragePoolList	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.StoragePoolListDisks	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.StoragePoolParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.StoragePoolResourceStatus	diskCount:string exapoolMaxReadIops:string exapoolMaxReadThroughput:string exapoolMaxWriteIops:string exapoolMaxWriteThroughput:string lastResizeTimestamp:string maxTotalProvisionedDiskCapacityGb:string poolUsedCapacityBytes:string poolUsedIops:string poolUsedThroughput:string poolUserWrittenBytes:string totalProvisionedDiskCapacityGb:string totalProvisionedDiskIops:string totalProvisionedDiskThroughput:string
+compute.StoragePoolShareSettings	projectMap:map
+compute.StoragePoolShareSettingsProjectConfig	projectId:string
+compute.StoragePoolType	creationTimestamp:string description:string id:string kind:string maxPoolProvisionedCapacityGb:string maxPoolProvisionedIops:string maxPoolProvisionedThroughput:string minPoolProvisionedCapacityGb:string minPoolProvisionedIops:string minPoolProvisionedThroughput:string minSizeGb:string name:string selfLink:string selfLinkWithId:string supportedDiskTypes.*:string zone:string
+compute.StoragePoolTypeAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.StoragePoolTypeList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.StoragePoolTypesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.StoragePoolsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.Subnetwork	creationTimestamp:string description:string externalIpv6Prefix:string fingerprint:string gatewayAddress:string id:string internalIpv6Prefix:string ipCidrRange:string ipCollection:string ipv6AccessType:string ipv6CidrRange:string ipv6GceEndpoint:string kind:string name:string network:string privateIpv6GoogleAccess:string purpose:string region:string reservedInternalRange:string resolveSubnetMask:string role:string selfLink:string stackType:string state:string systemReservedExternalIpv6Ranges.*:string systemReservedInternalIpv6Ranges.*:string
+compute.SubnetworkAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SubnetworkList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SubnetworkLogConfig	aggregationInterval:string filterExpr:string metadata:string metadataFields.*:string
+compute.SubnetworkParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.SubnetworkSecondaryRange	ipCidrRange:string ipCollection:string ipVersion:string rangeName:string reservedInternalRange:string
+compute.SubnetworkUtilizationDetailsIPV4Utilization	rangeName:string totalAllocatedIp:string totalFreeIp:string
+compute.SubnetworksExpandIpCidrRangeRequest	ipCidrRange:string
+compute.SubnetworksScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.SubnetworksScopedWarning	scopeName:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.Subsetting	policy:string
+compute.TCPHealthCheck	portName:string portSpecification:string proxyHeader:string request:string response:string
+compute.Tags	fingerprint:string items.*:string
+compute.TargetGrpcProxy	creationTimestamp:string description:string fingerprint:string id:string kind:string name:string selfLink:string selfLinkWithId:string urlMap:string
+compute.TargetGrpcProxyList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetHttpProxiesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetHttpProxy	creationTimestamp:string description:string fingerprint:string id:string kind:string name:string region:string selfLink:string urlMap:string
+compute.TargetHttpProxyAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string
+compute.TargetHttpProxyList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetHttpsProxiesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetHttpsProxiesSetCertificateMapRequest	certificateMap:string
+compute.TargetHttpsProxiesSetQuicOverrideRequest	quicOverride:string
+compute.TargetHttpsProxiesSetSslCertificatesRequest	sslCertificates.*:string
+compute.TargetHttpsProxy	authorizationPolicy:string certificateMap:string creationTimestamp:string description:string fingerprint:string id:string kind:string name:string quicOverride:string region:string selfLink:string serverTlsPolicy:string sslCertificates.*:string sslPolicy:string tlsEarlyData:string urlMap:string
+compute.TargetHttpsProxyAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetHttpsProxyList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetInstance	creationTimestamp:string description:string id:string instance:string kind:string name:string natPolicy:string network:string securityPolicy:string selfLink:string zone:string
+compute.TargetInstanceAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetInstanceList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetInstancesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetPool	backupPool:string creationTimestamp:string description:string healthChecks.*:string id:string instances.*:string kind:string name:string region:string securityPolicy:string selfLink:string sessionAffinity:string
+compute.TargetPoolAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetPoolInstanceHealth	kind:string
+compute.TargetPoolList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetPoolsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetReference	target:string
+compute.TargetSslProxiesSetBackendServiceRequest	service:string
+compute.TargetSslProxiesSetCertificateMapRequest	certificateMap:string
+compute.TargetSslProxiesSetProxyHeaderRequest	proxyHeader:string
+compute.TargetSslProxiesSetSslCertificatesRequest	sslCertificates.*:string
+compute.TargetSslProxy	certificateMap:string creationTimestamp:string description:string id:string kind:string name:string proxyHeader:string selfLink:string service:string sslCertificates.*:string sslPolicy:string
+compute.TargetSslProxyList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetTcpProxiesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetTcpProxiesSetBackendServiceRequest	service:string
+compute.TargetTcpProxiesSetProxyHeaderRequest	proxyHeader:string
+compute.TargetTcpProxy	creationTimestamp:string description:string id:string kind:string loadBalancingScheme:string name:string proxyHeader:string region:string selfLink:string service:string
+compute.TargetTcpProxyAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetTcpProxyList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetVpnGateway	creationTimestamp:string description:string forwardingRules.*:string id:string kind:string labelFingerprint:string labels.*:string labels:map name:string network:string region:string selfLink:string status:string tunnels.*:string
+compute.TargetVpnGatewayAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetVpnGatewayList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TargetVpnGatewayParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.TargetVpnGatewaysScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.TestFailure	actualOutputUrl:string actualService:string expectedOutputUrl:string expectedService:string host:string path:string
+compute.TestPermissionsRequest	permissions.*:string
+compute.TestPermissionsResponse	permissions.*:string
+compute.TimeZone	id:string version:string
+compute.Uint128	high:string low:string
+compute.UpcomingMaintenance	latestWindowStartTime:string maintenanceReasons.*:string maintenanceStatus:string type:string windowEndTime:string windowStartTime:string
+compute.UrlMap	creationTimestamp:string defaultService:string description:string fingerprint:string id:string kind:string name:string region:string selfLink:string
+compute.UrlMapList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.UrlMapReference	urlMap:string
+compute.UrlMapTest	description:string expectedOutputUrl:string host:string path:string service:string
+compute.UrlMapTestHeader	name:string value:string
+compute.UrlMapValidationResult	loadErrors.*:string
+compute.UrlMapsAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.UrlMapsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.UrlMapsValidateRequest	loadBalancingSchemes.*:string
+compute.UrlRewrite	hostRewrite:string pathPrefixRewrite:string pathTemplateRewrite:string
+compute.UsableSubnetwork	externalIpv6Prefix:string internalIpv6Prefix:string ipCidrRange:string ipv6AccessType:string network:string purpose:string role:string stackType:string subnetwork:string
+compute.UsableSubnetworkSecondaryRange	ipCidrRange:string rangeName:string
+compute.UsableSubnetworksAggregatedList	id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.UsageExportLocation	bucketName:string reportNamePrefix:string
+compute.VmEndpointNatMappings	instanceName:string
+compute.VmEndpointNatMappingsInterfaceNatMappings	drainNatIpPortRanges.*:string natIpPortRanges.*:string sourceAliasIpRange:string sourceVirtualIp:string
+compute.VmEndpointNatMappingsInterfaceNatMappingsNatRuleMappings	drainNatIpPortRanges.*:string natIpPortRanges.*:string
+compute.VmEndpointNatMappingsList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.VmExtensionPoliciesScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.VmExtensionPolicy	creationTimestamp:string description:string extensionPolicies:map globalResourceLink:string id:string kind:string name:string selfLink:string selfLinkWithId:string state:string updateTimestamp:string
+compute.VmExtensionPolicyAggregatedListResponse	etag:string id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.VmExtensionPolicyExtensionPolicy	pinnedVersion:string stringConfig:string
+compute.VmExtensionPolicyLabelSelector	inclusionLabels.*:string inclusionLabels:map
+compute.VmExtensionPolicyList	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.VpnGateway	creationTimestamp:string description:string gatewayIpVersion:string id:string kind:string labelFingerprint:string labels.*:string labels:map name:string network:string region:string selfLink:string stackType:string
+compute.VpnGatewayAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.VpnGatewayList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.VpnGatewayParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.VpnGatewayStatusHighAvailabilityRequirementState	state:string unsatisfiedReason:string
+compute.VpnGatewayStatusTunnel	tunnelUrl:string
+compute.VpnGatewayStatusVpnConnection	peerExternalGateway:string peerGcpGateway:string
+compute.VpnGatewayVpnGatewayInterface	interconnectAttachment:string ipAddress:string ipv6Address:string
+compute.VpnGatewaysScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.VpnTunnel	creationTimestamp:string description:string detailedStatus:string id:string kind:string labelFingerprint:string labels.*:string labels:map localTrafficSelector.*:string name:string peerExternalGateway:string peerGcpGateway:string peerIp:string region:string remoteTrafficSelector.*:string router:string selfLink:string sharedSecret:string sharedSecretHash:string status:string targetVpnGateway:string vpnGateway:string
+compute.VpnTunnelAggregatedList	id:string items:map kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.VpnTunnelList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.VpnTunnelParams	resourceManagerTags.*:string resourceManagerTags:map
+compute.VpnTunnelPhase1Algorithms	dh.*:string encryption.*:string integrity.*:string prf.*:string
+compute.VpnTunnelPhase2Algorithms	encryption.*:string integrity.*:string pfs.*:string
+compute.VpnTunnelsScopedList	warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.WafExpressionSet	aliases.*:string id:string
+compute.WafExpressionSetExpression	id:string
+compute.WeightedBackendService	backendService:string
+compute.Wire	label:string
+compute.WireEndpoint	interconnect:string
+compute.WireGroup	creationTimestamp:string description:string endpoints:map id:string kind:string name:string selfLink:string
+compute.WireGroupEndpoint	interconnects:map
+compute.WireGroupEndpointInterconnect	interconnect:string
+compute.WireGroupList	etag:string id:string kind:string nextPageToken:string selfLink:string unreachables.*:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.WireGroupTopologyEndpoint	city:string label:string
+compute.WireProperties	bandwidthAllocation:string bandwidthUnmetered:string faultResponse:string
+compute.WorkloadIdentityConfig	identity:string
+compute.XpnHostList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.XpnResourceId	id:string type:string
+compute.Zone	availableCpuPlatforms.*:string creationTimestamp:string description:string id:string kind:string name:string region:string selfLink:string status:string
+compute.ZoneList	id:string kind:string nextPageToken:string selfLink:string warning.code:string warning.data.*.key:string warning.data.*.value:string warning.message:string
+compute.ZoneSetLabelsRequest	labelFingerprint:string labels.*:string labels:map
+compute.ZoneSetNestedPolicyRequest	etag:string
+compute.ZoneSetPolicyRequest	etag:string
+iam.AttestationRule	googleCloudResource:string
+iam.AuditConfig	service:string
+iam.AuditLogConfig	exemptedMembers.*:string logType:string
+iam.AuditableService	name:string
+iam.Aws	accountId:string
+iam.Binding	members.*:string role:string
+iam.BindingDelta	action:string member:string role:string
+iam.CreateRoleRequest	roleId:string
+iam.CreateServiceAccountKeyRequest	keyAlgorithm:string privateKeyType:string
+iam.CreateServiceAccountRequest	accountId:string
+iam.DisableServiceAccountKeyRequest	*:map
+iam.DisableServiceAccountRequest	*:map
+iam.Empty	*:map
+iam.EnableServiceAccountKeyRequest	*:map
+iam.EnableServiceAccountRequest	*:map
+iam.Expr	description:string expression:string location:string title:string
+iam.ExtendedStatus	key:string value:string
+iam.GoogleIamAdminV1WorkforcePoolProviderExtraAttributesOAuth2Client	attributesType:string clientId:string issuerUri:string
+iam.GoogleIamAdminV1WorkforcePoolProviderExtraAttributesOAuth2ClientQueryParameters	filter:string
+iam.GoogleIamAdminV1WorkforcePoolProviderOidc	clientId:string issuerUri:string jwksJson:string
+iam.GoogleIamAdminV1WorkforcePoolProviderOidcClientSecretValue	plainText:string thumbprint:string
+iam.GoogleIamAdminV1WorkforcePoolProviderOidcWebSsoConfig	additionalScopes.*:string assertionClaimsBehavior:string responseType:string
+iam.GoogleIamAdminV1WorkforcePoolProviderSaml	idpMetadataXml:string
+iam.InlineCertificateIssuanceConfig	caPools.*:string caPools:map keyAlgorithm:string lifetime:string
+iam.InlineTrustConfig	additionalTrustBundles:map
+iam.IntermediateCA	pemCertificate:string
+iam.KeyData	format:string key:string keySpec:string notAfterTime:string notBeforeTime:string
+iam.LintPolicyRequest	fullResourceName:string
+iam.LintResult	debugMessage:string fieldName:string level:string severity:string validationUnitName:string
+iam.ListAttestationRulesResponse	nextPageToken:string
+iam.ListOauthClientsResponse	nextPageToken:string
+iam.ListRolesResponse	nextPageToken:string
+iam.ListServiceAccountsResponse	nextPageToken:string
+iam.ListWorkforcePoolProviderKeysResponse	nextPageToken:string
+iam.ListWorkforcePoolProviderScimTenantsResponse	nextPageToken:string
+iam.ListWorkforcePoolProviderScimTokensResponse	nextPageToken:string
+iam.ListWorkforcePoolProvidersResponse	nextPageToken:string
+iam.ListWorkforcePoolsResponse	nextPageToken:string
+iam.ListWorkloadIdentityPoolManagedIdentitiesResponse	nextPageToken:string
+iam.ListWorkloadIdentityPoolNamespacesResponse	nextPageToken:string
+iam.ListWorkloadIdentityPoolProviderKeysResponse	nextPageToken:string
+iam.ListWorkloadIdentityPoolProvidersResponse	nextPageToken:string
+iam.ListWorkloadIdentityPoolsResponse	nextPageToken:string
+iam.OauthClient	allowedGrantTypes.*:string allowedRedirectUris.*:string allowedScopes.*:string clientId:string clientType:string description:string displayName:string expireTime:string name:string state:string
+iam.OauthClientCredential	clientSecret:string displayName:string name:string
+iam.Oidc	allowedAudiences.*:string issuerUri:string jwksJson:string
+iam.Operation	metadata:map name:string response:map
+iam.OperationMetadata	apiVersion:string createTime:string endTime:string statusDetail:string target:string verb:string
+iam.OwnerService	principalSubject:string
+iam.PatchServiceAccountRequest	updateMask:string
+iam.Permission	customRolesSupportLevel:string description:string name:string primaryPermission:string stage:string title:string
+iam.PermissionDelta	addedPermissions.*:string removedPermissions.*:string
+iam.Policy	etag:string
+iam.QueryAuditableServicesRequest	fullResourceName:string
+iam.QueryGrantableRolesRequest	fullResourceName:string pageToken:string view:string
+iam.QueryGrantableRolesResponse	nextPageToken:string
+iam.QueryTestablePermissionsRequest	fullResourceName:string pageToken:string
+iam.QueryTestablePermissionsResponse	nextPageToken:string
+iam.ReconciliationOperationMetadata	exclusiveAction:string
+iam.Role	description:string etag:string includedPermissions.*:string name:string stage:string title:string
+iam.Saml	idpMetadataXml:string
+iam.ServiceAccount	description:string displayName:string email:string etag:string name:string oauth2ClientId:string projectId:string uniqueId:string
+iam.ServiceAccountKey	disableReason:string keyAlgorithm:string keyOrigin:string keyType:string name:string privateKeyData:string privateKeyType:string publicKeyData:string validAfterTime:string validBeforeTime:string
+iam.ServiceConfig	domain:string
+iam.SetIamPolicyRequest	updateMask:string
+iam.SignBlobRequest	bytesToSign:string
+iam.SignBlobResponse	keyId:string signature:string
+iam.SignJwtRequest	payload:string
+iam.SignJwtResponse	keyId:string signedJwt:string
+iam.Status	details.*:map message:string
+iam.TestIamPermissionsRequest	permissions.*:string
+iam.TestIamPermissionsResponse	permissions.*:string
+iam.TrustAnchor	pemCertificate:string
+iam.UndeleteOauthClientRequest	*:map
+iam.UndeleteRoleRequest	etag:string
+iam.UndeleteServiceAccountRequest	*:map
+iam.UndeleteWorkforcePoolProviderKeyRequest	*:map
+iam.UndeleteWorkforcePoolProviderRequest	*:map
+iam.UndeleteWorkforcePoolProviderScimTenantRequest	*:map
+iam.UndeleteWorkforcePoolRequest	*:map
+iam.UndeleteWorkforcePoolSubjectRequest	*:map
+iam.UndeleteWorkloadIdentityPoolManagedIdentityRequest	*:map
+iam.UndeleteWorkloadIdentityPoolNamespaceRequest	*:map
+iam.UndeleteWorkloadIdentityPoolProviderKeyRequest	*:map
+iam.UndeleteWorkloadIdentityPoolProviderRequest	*:map
+iam.UndeleteWorkloadIdentityPoolRequest	*:map
+iam.UploadServiceAccountKeyRequest	publicKeyData:string
+iam.WorkforcePool	description:string displayName:string expireTime:string name:string parent:string sessionDuration:string state:string
+iam.WorkforcePoolProvider	attributeCondition:string attributeMapping.*:string attributeMapping:map description:string displayName:string expireTime:string name:string scimUsage:string state:string
+iam.WorkforcePoolProviderKey	expireTime:string name:string state:string use:string
+iam.WorkforcePoolProviderScimTenant	baseUri:string claimMapping.*:string claimMapping:map description:string displayName:string name:string purgeTime:string serviceAgent:string state:string
+iam.WorkforcePoolProviderScimToken	displayName:string name:string securityToken:string state:string
+iam.WorkloadIdentityPool	description:string displayName:string expireTime:string mode:string name:string state:string
+iam.WorkloadIdentityPoolManagedIdentity	description:string expireTime:string name:string state:string
+iam.WorkloadIdentityPoolNamespace	description:string expireTime:string name:string state:string
+iam.WorkloadIdentityPoolOperationMetadata	*:map
+iam.WorkloadIdentityPoolProvider	attributeCondition:string attributeMapping.*:string attributeMapping:map description:string displayName:string expireTime:string name:string state:string
+iam.WorkloadIdentityPoolProviderKey	expireTime:string name:string state:string use:string
+logging.AppHubApplication	container:string id:string location:string
+logging.AppHubService	criticalityType:string environmentType:string id:string
+logging.AppHubWorkload	criticalityType:string environmentType:string id:string
+logging.BigQueryDataset	datasetId:string
+logging.Binding	members.*:string role:string
+logging.BucketMetadata	endTime:string startTime:string state:string
+logging.CancelOperationRequest	*:map
+logging.CmekSettings	kmsKeyName:string kmsKeyVersionName:string name:string serviceAccountId:string
+logging.CopyLogEntriesMetadata	destination:string endTime:string source:string startTime:string state:string verb:string writerIdentity:string
+logging.CopyLogEntriesRequest	destination:string filter:string name:string
+logging.CopyLogEntriesResponse	logEntriesCopiedCount:string
+logging.CreateBucketRequest	bucketId:string parent:string
+logging.CreateLinkRequest	linkId:string parent:string
+logging.DefaultSinkConfig	filter:string mode:string
+logging.DeleteLinkRequest	name:string
+logging.Empty	*:map
+logging.Expr	description:string expression:string location:string title:string
+logging.FieldSource	aliasRef:string columnType:string field:string parentPath:string
+logging.FilterExpression	comparator:string
+logging.FilterPredicate	operatorType:string
+logging.FunctionApplication	type:string
+logging.HttpRequest	cacheFillBytes:string latency:string protocol:string referer:string remoteIp:string requestMethod:string requestSize:string requestUrl:string responseSize:string serverIp:string userAgent:string
+logging.IndexConfig	createTime:string fieldPath:string type:string
+logging.LabelDescriptor	description:string key:string valueType:string
+logging.Link	createTime:string description:string lifecycleState:string name:string
+logging.LinkMetadata	endTime:string startTime:string state:string
+logging.ListBucketsResponse	nextPageToken:string
+logging.ListExclusionsResponse	nextPageToken:string
+logging.ListLinksResponse	nextPageToken:string
+logging.ListLocationsResponse	nextPageToken:string
+logging.ListLogEntriesRequest	filter:string orderBy:string pageToken:string projectIds.*:string resourceNames.*:string
+logging.ListLogEntriesResponse	nextPageToken:string
+logging.ListLogMetricsResponse	nextPageToken:string
+logging.ListLogScopesResponse	nextPageToken:string
+logging.ListLogsResponse	logNames.*:string nextPageToken:string
+logging.ListMonitoredResourceDescriptorsResponse	nextPageToken:string
+logging.ListOperationsResponse	nextPageToken:string unreachable.*:string
+logging.ListRecentQueriesResponse	nextPageToken:string unreachable.*:string
+logging.ListSavedQueriesResponse	nextPageToken:string unreachable.*:string
+logging.ListSinksResponse	nextPageToken:string
+logging.ListViewsResponse	nextPageToken:string
+logging.Location	displayName:string labels.*:string labels:map locationId:string metadata:map name:string
+logging.LogBucket	createTime:string description:string lifecycleState:string name:string restrictedFields.*:string updateTime:string
+logging.LogEntry	insertId:string jsonPayload:map labels.*:string labels:map logName:string otel:map protoPayload:map receiveTimestamp:string severity:string spanId:string textPayload:string timestamp:string trace:string
+logging.LogEntryOperation	id:string producer:string
+logging.LogEntrySourceLocation	file:string function:string line:string
+logging.LogErrorGroup	id:string
+logging.LogExclusion	createTime:string description:string filter:string name:string updateTime:string
+logging.LogLine	logMessage:string severity:string time:string
+logging.LogMetric	bucketName:string createTime:string description:string filter:string labelExtractors.*:string labelExtractors:map name:string resourceName:string updateTime:string valueExtractor:string version:string
+logging.LogScope	createTime:string description:string name:string resourceNames.*:string updateTime:string
+logging.LogSink	createTime:string description:string destination:string filter:string name:string outputVersionFormat:string resourceName:string updateTime:string writerIdentity:string
+logging.LogSplit	uid:string
+logging.LogView	createTime:string description:string filter:string name:string updateTime:string
+logging.LoggingQuery	filter:string
+logging.MetricDescriptor	description:string displayName:string launchStage:string metricKind:string monitoredResourceTypes.*:string name:string type:string unit:string valueType:string
+logging.MetricDescriptorMetadata	ingestDelay:string launchStage:string samplePeriod:string timeSeriesResourceHierarchyLevel.*:string
+logging.MonitoredResource	labels.*:string labels:map type:string
+logging.MonitoredResourceDescriptor	description:string displayName:string launchStage:string name:string type:string
+logging.MonitoredResourceMetadata	systemLabels:map userLabels.*:string userLabels:map
+logging.Operation	metadata:map name:string response:map
+logging.OpsAnalyticsQuery	sqlQueryText:string
+logging.Policy	etag:string
+logging.ProjectedField	alias:string cast:string field:string operation:string regexExtraction:string truncationGranularity:string
+logging.QueryBuilderConfig	limit:string resourceNames.*:string searchTerm:string
+logging.RecentQuery	lastRunTime:string name:string
+logging.RequestLog	appEngineRelease:string appId:string endTime:string host:string httpVersion:string instanceId:string ip:string latency:string megaCycles:string method:string moduleId:string nickname:string pendingTime:string referrer:string requestId:string resource:string responseSize:string spanId:string startTime:string taskName:string taskQueueName:string traceId:string urlMapEntry:string userAgent:string versionId:string
+logging.SavedQuery	createTime:string description:string displayName:string name:string updateTime:string visibility:string
+logging.SetIamPolicyRequest	updateMask:string
+logging.Settings	kmsKeyName:string kmsServiceAccountId:string loggingServiceAccountId:string name:string storageLocation:string
+logging.SortOrderParameter	sortOrderDirection:string
+logging.SourceLocation	file:string functionName:string line:string
+logging.SourceReference	repository:string revisionId:string
+logging.Status	details.*:map message:string
+logging.SummaryField	field:string
+logging.SuppressionInfo	reason:string
+logging.TailLogEntriesRequest	bufferWindow:string filter:string resourceNames.*:string
+logging.TestIamPermissionsRequest	permissions.*:string
+logging.TestIamPermissionsResponse	permissions.*:string
+logging.UndeleteBucketRequest	*:map
+logging.UpdateBucketRequest	name:string updateMask:string
+logging.VirtualField	virtualFieldType:string
+logging.WriteLogEntriesRequest	labels.*:string labels:map logName:string
+logging.WriteLogEntriesResponse	*:map
+monitoring.Aggregation	alignmentPeriod:string crossSeriesReducer:string groupByFields.*:string perSeriesAligner:string
+monitoring.Alert	closeTime:string name:string openTime:string state:string
+monitoring.AlertPolicy	combiner:string displayName:string name:string notificationChannels.*:string severity:string userLabels.*:string userLabels:map
+monitoring.AlertStrategy	autoClose:string notificationPrompts.*:string
+monitoring.AppEngine	moduleId:string
+monitoring.AvailabilityCriteria	*:map
+monitoring.BasicAuthentication	password:string username:string
+monitoring.BasicService	serviceLabels.*:string serviceLabels:map serviceType:string
+monitoring.BasicSli	location.*:string method.*:string version.*:string
+monitoring.BooleanTest	column:string
+monitoring.CloudEndpoints	service:string
+monitoring.CloudFunctionV2Target	name:string
+monitoring.CloudRun	location:string serviceName:string
+monitoring.ClusterIstio	clusterName:string location:string serviceName:string serviceNamespace:string
+monitoring.CollectdPayload	endTime:string metadata:map plugin:string pluginInstance:string startTime:string type:string typeInstance:string
+monitoring.CollectdValue	dataSourceName:string dataSourceType:string
+monitoring.Condition	displayName:string name:string
+monitoring.ContentMatcher	content:string matcher:string
+monitoring.CreateCollectdTimeSeriesRequest	collectdVersion:string
+monitoring.Criteria	filter:string policies.*:string
+monitoring.Custom	*:map
+monitoring.Distribution	bucketCounts.*:string count:string
+monitoring.DistributionCut	distributionFilter:string
+monitoring.Documentation	content:string mimeType:string subject:string
+monitoring.DroppedLabels	label.*:string label:map
+monitoring.Empty	*:map
+monitoring.Exemplar	attachments.*:map timestamp:string
+monitoring.Field	cardinality:string defaultValue:string jsonName:string kind:string name:string typeUrl:string
+monitoring.ForecastOptions	forecastHorizon:string
+monitoring.GetNotificationChannelVerificationCodeRequest	expireTime:string
+monitoring.GetNotificationChannelVerificationCodeResponse	code:string expireTime:string
+monitoring.GkeNamespace	clusterName:string location:string namespaceName:string projectId:string
+monitoring.GkeService	clusterName:string location:string namespaceName:string projectId:string serviceName:string
+monitoring.GkeWorkload	clusterName:string location:string namespaceName:string projectId:string topLevelControllerName:string topLevelControllerType:string
+monitoring.Group	displayName:string filter:string name:string parentName:string
+monitoring.HttpCheck	body:string contentType:string customContentType:string headers.*:string headers:map path:string requestMethod:string
+monitoring.InternalChecker	displayName:string gcpZone:string name:string network:string peerProjectId:string state:string
+monitoring.IstioCanonicalService	canonicalService:string canonicalServiceNamespace:string meshUid:string
+monitoring.JsonPathMatcher	jsonMatcher:string jsonPath:string
+monitoring.LabelDescriptor	description:string key:string valueType:string
+monitoring.LabelValue	int64Value:string stringValue:string
+monitoring.LatencyCriteria	threshold:string
+monitoring.Link	displayName:string url:string
+monitoring.ListAlertPoliciesResponse	nextPageToken:string
+monitoring.ListAlertsResponse	nextPageToken:string
+monitoring.ListGroupMembersResponse	nextPageToken:string
+monitoring.ListGroupsResponse	nextPageToken:string
+monitoring.ListMetricDescriptorsResponse	nextPageToken:string
+monitoring.ListMonitoredResourceDescriptorsResponse	nextPageToken:string
+monitoring.ListNotificationChannelDescriptorsResponse	nextPageToken:string
+monitoring.ListNotificationChannelsResponse	nextPageToken:string
+monitoring.ListServiceLevelObjectivesResponse	nextPageToken:string
+monitoring.ListServicesResponse	nextPageToken:string
+monitoring.ListSnoozesResponse	nextPageToken:string
+monitoring.ListTimeSeriesResponse	nextPageToken:string unit:string unreachable.*:string
+monitoring.ListUptimeCheckConfigsResponse	nextPageToken:string
+monitoring.ListUptimeCheckIpsResponse	nextPageToken:string
+monitoring.LogMatch	filter:string labelExtractors.*:string labelExtractors:map
+monitoring.LogMetadata	extractedLabels.*:string extractedLabels:map
+monitoring.MeshIstio	meshUid:string serviceName:string serviceNamespace:string
+monitoring.Metric	labels.*:string labels:map type:string
+monitoring.MetricAbsence	duration:string filter:string
+monitoring.MetricDescriptor	description:string displayName:string launchStage:string metricKind:string monitoredResourceTypes.*:string name:string type:string unit:string valueType:string
+monitoring.MetricDescriptorMetadata	ingestDelay:string launchStage:string samplePeriod:string timeSeriesResourceHierarchyLevel.*:string
+monitoring.MetricRange	timeSeries:string
+monitoring.MetricThreshold	comparison:string denominatorFilter:string duration:string evaluationMissingData:string filter:string
+monitoring.MonitoredResource	labels.*:string labels:map type:string
+monitoring.MonitoredResourceDescriptor	description:string displayName:string launchStage:string name:string type:string
+monitoring.MonitoredResourceMetadata	systemLabels:map userLabels.*:string userLabels:map
+monitoring.MonitoringQueryLanguageCondition	duration:string evaluationMissingData:string query:string
+monitoring.MutationRecord	mutateTime:string mutatedBy:string
+monitoring.NotificationChannel	description:string displayName:string labels.*:string labels:map name:string type:string userLabels.*:string userLabels:map verificationStatus:string
+monitoring.NotificationChannelDescriptor	description:string displayName:string launchStage:string name:string supportedTiers.*:string type:string
+monitoring.NotificationChannelStrategy	notificationChannelNames.*:string renotifyInterval:string
+monitoring.NotificationRateLimit	period:string
+monitoring.OperationMetadata	createTime:string state:string updateTime:string
+monitoring.Option	name:string value:map
+monitoring.PolicySnapshot	displayName:string name:string severity:string userLabels.*:string userLabels:map
+monitoring.PrometheusQueryLanguageCondition	alertRule:string duration:string evaluationInterval:string labels.*:string labels:map query:string ruleGroup:string
+monitoring.QueryTimeSeriesRequest	pageToken:string query:string
+monitoring.QueryTimeSeriesResponse	nextPageToken:string
+monitoring.ResourceGroup	groupId:string resourceType:string
+monitoring.ResponseStatusCode	statusClass:string
+monitoring.RowCountTest	comparison:string threshold:string
+monitoring.SendNotificationChannelVerificationCodeRequest	*:map
+monitoring.Service	displayName:string name:string userLabels.*:string userLabels:map
+monitoring.ServiceAgentAuthentication	type:string
+monitoring.ServiceLevelObjective	calendarPeriod:string displayName:string name:string rollingPeriod:string userLabels.*:string userLabels:map
+monitoring.Snooze	displayName:string name:string
+monitoring.SourceContext	fileName:string
+monitoring.SpanContext	spanName:string
+monitoring.SqlCondition	query:string
+monitoring.Status	details.*:map message:string
+monitoring.Telemetry	resourceName:string
+monitoring.TimeInterval	endTime:string startTime:string
+monitoring.TimeSeries	description:string metricKind:string unit:string valueType:string
+monitoring.TimeSeriesRatio	badServiceFilter:string goodServiceFilter:string totalServiceFilter:string
+monitoring.Type	edition:string name:string oneofs.*:string syntax:string
+monitoring.TypedValue	int64Value:string stringValue:string
+monitoring.UptimeCheckConfig	checkerType:string displayName:string name:string period:string selectedRegions.*:string timeout:string userLabels.*:string userLabels:map
+monitoring.UptimeCheckIp	ipAddress:string location:string region:string
+monitoring.ValueDescriptor	key:string metricKind:string unit:string valueType:string
+monitoring.VerifyNotificationChannelRequest	code:string
+monitoring.WindowsBasedSli	goodBadMetricFilter:string windowPeriod:string
+serviceusage.AddEnableRulesMetadata	*:map
+serviceusage.AddEnableRulesResponse	addedValues.*:string parent:string
+serviceusage.AdminQuotaPolicy	container:string dimensions.*:string dimensions:map metric:string name:string policyValue:string unit:string
+serviceusage.Analysis	analysisType:string displayName:string service:string
+serviceusage.AnalyzeConsumerPolicyMetadata	*:map
+serviceusage.Api	edition:string name:string syntax:string version:string
+serviceusage.Aspect	kind:string spec:map
+serviceusage.AspectRule	config:map selector:string
+serviceusage.AuthProvider	audiences:string authorizationUrl:string id:string issuer:string jwksUri:string
+serviceusage.AuthRequirement	audiences:string providerId:string
+serviceusage.AuthenticationRule	selector:string
+serviceusage.BackendRule	address:string jwtAudience:string loadBalancingPolicy:string overridesByRequestProtocol:map pathTranslation:string protocol:string selector:string
+serviceusage.BatchEnableServicesRequest	serviceIds.*:string
+serviceusage.BatchingDescriptorProto	batchedField:string discriminatorFields.*:string subresponseField:string
+serviceusage.BatchingSettingsProto	delayThreshold:string flowControlLimitExceededBehavior:string requestByteThreshold:string
+serviceusage.BillingDestination	metrics.*:string monitoredResource:string
+serviceusage.CancelOperationRequest	*:map
+serviceusage.ClientLibrarySettings	launchStage:string version:string
+serviceusage.CommonLanguageSettings	destinations.*:string referenceDocsUri:string
+serviceusage.ConsumerPolicy	createTime:string etag:string name:string updateTime:string
+serviceusage.ContentSecurityPolicy	name:string
+serviceusage.ContentSecurityProvider	name:string
+serviceusage.ContextRule	allowedRequestExtensions.*:string allowedResponseExtensions.*:string provided.*:string requested.*:string selector:string
+serviceusage.Control	environment:string
+serviceusage.CreateAdminQuotaPolicyMetadata	*:map
+serviceusage.CustomError	types.*:string
+serviceusage.CustomErrorRule	selector:string
+serviceusage.CustomHttpPattern	kind:string path:string
+serviceusage.DeleteAdminQuotaPolicyMetadata	*:map
+serviceusage.DisableServiceRequest	checkIfServiceHasUsage:string
+serviceusage.Documentation	additionalIamInfo:string documentationRootUrl:string overview:string serviceRootUrl:string summary:string
+serviceusage.DocumentationRule	deprecationDescription:string description:string disableReplacementWords:string selector:string
+serviceusage.DotnetSettings	forcedNamespaceAliases.*:string handwrittenSignatures.*:string ignoredResources.*:string renamedResources.*:string renamedResources:map renamedServices.*:string renamedServices:map
+serviceusage.Empty	*:map
+serviceusage.EnableFailure	errorMessage:string serviceId:string
+serviceusage.EnableRule	enableType:string services.*:string values.*:string
+serviceusage.EnableServiceRequest	*:map
+serviceusage.Endpoint	aliases.*:string name:string target:string
+serviceusage.Enum	edition:string name:string syntax:string
+serviceusage.EnumValue	name:string
+serviceusage.Field	cardinality:string defaultValue:string jsonName:string kind:string name:string typeUrl:string
+serviceusage.FieldPolicy	resourcePermission:string resourceType:string selector:string
+serviceusage.GetServiceIdentityMetadata	*:map
+serviceusage.GetServiceIdentityResponse	state:string
+serviceusage.GoSettings	renamedServices.*:string renamedServices:map
+serviceusage.GoogleApiService	id:string name:string producerProjectId:string title:string
+serviceusage.GoogleApiServiceusageV1OperationMetadata	resourceNames.*:string
+serviceusage.GoogleApiServiceusageV1Service	name:string parent:string state:string
+serviceusage.GoogleApiServiceusageV1ServiceConfig	name:string title:string
+serviceusage.GoogleApiServiceusageV1beta1GetServiceIdentityResponse	state:string
+serviceusage.GoogleApiServiceusageV1beta1ServiceIdentity	email:string uniqueId:string
+serviceusage.GoogleApiServiceusageV2alphaAnalysis	analysisType:string displayName:string service:string
+serviceusage.GoogleApiServiceusageV2alphaAnalyzeConsumerPolicyMetadata	*:map
+serviceusage.GoogleApiServiceusageV2alphaConsumerPolicy	annotations.*:string annotations:map createTime:string etag:string name:string updateTime:string
+serviceusage.GoogleApiServiceusageV2alphaEnableRule	services.*:string
+serviceusage.GoogleApiServiceusageV2alphaImpact	detail:string impactType:string parent:string
+serviceusage.GoogleApiServiceusageV2alphaUpdateConsumerPolicyMetadata	*:map
+serviceusage.GoogleApiServiceusageV2betaAnalysis	analysisType:string displayName:string service:string
+serviceusage.GoogleApiServiceusageV2betaAnalyzeConsumerPolicyMetadata	*:map
+serviceusage.GoogleApiServiceusageV2betaConsumerPolicy	createTime:string etag:string name:string updateTime:string
+serviceusage.GoogleApiServiceusageV2betaEnableRule	services.*:string
+serviceusage.GoogleApiServiceusageV2betaImpact	detail:string impactType:string missingDependency:string
+serviceusage.GoogleApiServiceusageV2betaMcpPolicy	createTime:string etag:string name:string updateTime:string
+serviceusage.GoogleApiServiceusageV2betaMcpService	service:string
+serviceusage.GoogleApiServiceusageV2betaUpdateConsumerPolicyMetadata	*:map
+serviceusage.GoogleApiServiceusageV2betaUpdateMcpPolicyMetadata	*:map
+serviceusage.HttpRule	body:string delete:string get:string patch:string post:string put:string responseBody:string selector:string
+serviceusage.Impact	detail:string impactType:string missingDependency:string
+serviceusage.ImportAdminOverridesMetadata	*:map
+serviceusage.ImportAdminQuotaPoliciesMetadata	*:map
+serviceusage.ImportConsumerOverridesMetadata	*:map
+serviceusage.JavaSettings	libraryPackage:string serviceClassNames.*:string serviceClassNames:map
+serviceusage.JwtLocation	cookie:string header:string query:string valuePrefix:string
+serviceusage.LabelDescriptor	description:string key:string valueType:string
+serviceusage.ListOperationsResponse	nextPageToken:string unreachable.*:string
+serviceusage.ListServicesResponse	nextPageToken:string
+serviceusage.LogDescriptor	description:string displayName:string name:string
+serviceusage.LoggingDestination	logs.*:string monitoredResource:string
+serviceusage.LongRunning	initialPollDelay:string maxPollDelay:string totalPollTimeout:string
+serviceusage.Method	edition:string name:string requestTypeUrl:string responseTypeUrl:string syntax:string
+serviceusage.MethodPolicy	selector:string
+serviceusage.MethodSettings	autoPopulatedFields.*:string selector:string
+serviceusage.MetricDescriptor	description:string displayName:string launchStage:string metricKind:string monitoredResourceTypes.*:string name:string type:string unit:string valueType:string
+serviceusage.MetricDescriptorMetadata	ingestDelay:string launchStage:string samplePeriod:string timeSeriesResourceHierarchyLevel.*:string
+serviceusage.MetricRule	agenticMetricCosts.*:string agenticMetricCosts:map metricCosts.*:string metricCosts:map nonagenticMetricCosts.*:string nonagenticMetricCosts:map selector:string
+serviceusage.Mixin	name:string root:string
+serviceusage.MonitoredResourceDescriptor	description:string displayName:string launchStage:string name:string type:string
+serviceusage.MonitoringDestination	metrics.*:string monitoredResource:string
+serviceusage.OAuthRequirements	canonicalScopes:string
+serviceusage.Operation	metadata:map name:string response:map
+serviceusage.OperationMetadata	resourceNames.*:string
+serviceusage.Option	name:string value:map
+serviceusage.Page	content:string name:string
+serviceusage.PhpSettings	libraryPackage:string
+serviceusage.Publishing	apiShortName:string codeownerGithubTeams.*:string docTagPrefix:string documentationUri:string githubLabel:string newIssueUri:string organization:string protoReferenceDocumentationUri:string restReferenceDocumentationUri:string
+serviceusage.QuotaLimit	defaultLimit:string description:string displayName:string duration:string freeTier:string maxLimit:string metric:string name:string trafficSource:string unit:string values.*:string values:map
+serviceusage.QuotaOverride	adminOverrideAncestor:string dimensions.*:string dimensions:map metric:string name:string overrideValue:string unit:string
+serviceusage.RemoveEnableRulesMetadata	*:map
+serviceusage.RemoveEnableRulesResponse	parent:string removedValues.*:string
+serviceusage.SelectiveGapicGeneration	methods.*:string
+serviceusage.ServiceIdentity	email:string uniqueId:string
+serviceusage.SourceContext	fileName:string
+serviceusage.SourceInfo	sourceFiles.*:map
+serviceusage.Status	details.*:map message:string
+serviceusage.SystemParameter	httpHeader:string name:string urlQueryParameter:string
+serviceusage.SystemParameterRule	selector:string
+serviceusage.Type	edition:string name:string oneofs.*:string syntax:string
+serviceusage.UpdateAdminQuotaPolicyMetadata	*:map
+serviceusage.UpdateConsumerPolicyMetadata	*:map
+serviceusage.UpdateContentSecurityPolicyMetadata	*:map
+serviceusage.Usage	producerNotificationChannel:string requirements.*:string
+serviceusage.UsageRule	selector:string

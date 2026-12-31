@@ -139,6 +139,7 @@ ok "corrupt bytecode rejected with exit 3, envelope, and LOAD_BAD_BYTECODE"
 export PATH="$PWD/$BUILD_DIR:$PATH"
 
 # The generic host uses its own schema and performs no credential lookup on dry invocations.
+python3 tests/gcp-redaction-inventory-test.py
 python3 scripts/gen-gcp-operations.py --check
 ops_dir="$(mktemp -d build/gcp-operations.XXXXXX)"
 "$HOST" gcp --lmcode-schema --json > "$ops_dir/schema.json"

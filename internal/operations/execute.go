@@ -171,7 +171,7 @@ func (e executor) execute(ctx context.Context, live, allow, dry bool, service, n
 		var reqID string
 		out, reqID, _ = e.send(ctx, client, op, r, read, read || id != "")
 		if out.OK && op.LongRunning {
-			out = operationResult(service, out, reqID, client.sensitive)
+			out = operationResult(service, out, reqID, client.sensitive, r.diagnosticNames())
 			if !read && out.Error != nil && out.Error.Code == "invalid_operation_response" {
 				markUncertain(out.Error)
 			}
@@ -334,7 +334,7 @@ func (s *session) sendOnce(ctx context.Context, op operation, r *request, read b
 				mask.walk(details, fieldRule{}, "", 0, true)
 			}
 		}
-		out := googleFailure(resp.StatusCode, wire.Error, id, secret, s.sensitive)
+		out := googleFailure(resp.StatusCode, wire.Error, id, secret, s.sensitive, r.diagnosticNames())
 		if !read && (resp.StatusCode == 408 || resp.StatusCode >= 500) && out.Error.Code != "out_of_capacity" {
 			markUncertain(out.Error)
 		}
@@ -375,7 +375,8 @@ func (s *session) sendOnce(ctx context.Context, op operation, r *request, read b
 	mask.response, mask.secret = true, secret
 	mask.walk(data, s.redactions[op.Response], "", 0, true)
 	if m, ok := data.(map[string]any); len(s.sensitive) != 0 && ok && (m["error"] != nil || m["httpErrorMessage"] != nil || m["statusMessage"] != nil) {
-		mask.messages = s.sensitive.replacer()
+		mask.messages = s.sensitive.matcher()
+		mask.public = r.diagnosticNames()
 	}
 	out.Data = mask.walk(data, s.redactions[op.Response], "", 0, false)
 	return out, id, len(b)

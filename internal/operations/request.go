@@ -196,6 +196,22 @@ func matchesPattern(pattern, value string) bool {
 	return re != nil && re.MatchString(value)
 }
 
+func (r *request) diagnosticNames() []string {
+	var names []string
+	for _, key := range []string{"project", "zone", "service"} {
+		if value := r.paths[key]; diagnosticID.MatchString(value) {
+			names = append(names, value)
+		}
+	}
+	for _, path := range r.paths {
+		parts := strings.Split(path, "/")
+		if len(parts) >= 2 && parts[0] == "projects" && diagnosticID.MatchString(parts[1]) {
+			names = append(names, parts[1])
+		}
+	}
+	return names
+}
+
 func (r *request) cursor(source string) (string, bool) {
 	if source == "query" {
 		return r.query.Get("pageToken"), true
