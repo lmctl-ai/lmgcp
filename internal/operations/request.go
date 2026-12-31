@@ -12,14 +12,18 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const InputLimit = 2 << 20
 
 var (
-	placeholder = regexp.MustCompile(`\{(\+?)([A-Za-z0-9_]+)\}`)
-	segment     = regexp.MustCompile(`^[A-Za-z0-9_.~@+-]+$`)
-	requestID   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	placeholder   = regexp.MustCompile(`\{(\+?)([A-Za-z0-9_]+)\}`)
+	segment       = regexp.MustCompile(`^[A-Za-z0-9_.~@+-]+$`)
+	domainProject = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*:[a-z0-9][a-z0-9-]*$`)
+	logID         = regexp.MustCompile(`^[A-Za-z0-9_.~@+-]+(?:%2[Ff][A-Za-z0-9_.~@+-]+)*$`)
+	patterns      sync.Map // discovery pattern → *regexp.Regexp (typed nil for unsupported syntax)
+	requestID     = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
 type request struct {
@@ -117,9 +121,23 @@ func bind(op operation, raw, project string) (*request, error) {
 		if match[1] == "+" {
 			parts = strings.Split(value, "/")
 		}
+		if match[1] == "+" && op.Parameters[match[2]].Pattern == "" {
+			valid = false // no untyped reserved path expansions
+		}
 		for i, p := range parts {
-			// Do not allow dot segments, escaped separators, query delimiters or dot normalization.
-			if !segment.MatchString(p) || p == "." || p == ".." {
+			// Logging explicitly expects escaped slashes in the final log ID. Preserve the
+			// escape on the wire; reject path traversal, double escaping and other escapes.
+			if match[2] == "logName" && i == len(parts)-1 && i > 0 && parts[i-1] == "logs" && logID.MatchString(p) {
+				decoded, _ := url.PathUnescape(p)
+				for _, component := range strings.Split(decoded, "/") {
+					if component == "." || component == ".." {
+						valid = false
+					}
+				}
+				continue
+			}
+			project := match[2] == "project" || (i > 0 && parts[i-1] == "projects" && i+1 < len(parts))
+			if p == "." || p == ".." || (!segment.MatchString(p) && !(project && domainProject.MatchString(p))) {
 				valid = false
 			}
 			parts[i] = url.PathEscape(p)
@@ -157,7 +175,20 @@ func scalar(raw json.RawMessage, spec parameter) (string, bool) {
 	default:
 		return "", false
 	}
-	return s, (!spec.Required || s != "") && (len(spec.Enum) == 0 || slices.Contains(spec.Enum, s))
+	return s, (!spec.Required || s != "") && (len(spec.Enum) == 0 || slices.Contains(spec.Enum, s)) && matchesPattern(spec.Pattern, s)
+}
+
+func matchesPattern(pattern, value string) bool {
+	if pattern == "" {
+		return true
+	}
+	entry, ok := patterns.Load(pattern)
+	if !ok {
+		compiled, _ := regexp.Compile("^(?:" + pattern + ")$")
+		entry, _ = patterns.LoadOrStore(pattern, compiled)
+	}
+	re := entry.(*regexp.Regexp)
+	return re != nil && re.MatchString(value)
 }
 
 func (r *request) cursor(source string) (string, bool) {

@@ -5,13 +5,18 @@ package operations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
+	"net/http"
+	"net/url"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"cloud.google.com/go/auth"
 	"github.com/lmctl-ai/lmgcp/internal/safety"
 )
 
@@ -67,6 +72,57 @@ func googleFailure(status int, e googleError, id, secret string) Result {
 	return Result{Error: &failure{Code: code, Status: status, ProviderCode: redact(reason, secret), RequestID: id, Message: redact(message, secret)}}
 }
 
+var oauthReason = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,128}$`)
+
+// Do not print raw auth/ADC errors: they can include local file paths, token
+// endpoint URLs and secrets. Extract only structured Google diagnostics.
+func credentialFailure(code, message string, err error) *failure {
+	out := reject(code, message).Error
+	var a *auth.Error
+	if !errors.As(err, &a) {
+		return out
+	}
+	if a.Response != nil {
+		out.Status = a.Response.StatusCode
+		out.RequestID = providerRequestID(a.Response.Header)
+	}
+	var oauth struct {
+		Error       string `json:"error"`
+		Description string `json:"error_description"`
+	}
+	if json.Unmarshal(a.Body, &oauth) != nil {
+		var wire struct{ Error googleError }
+		if json.Unmarshal(a.Body, &wire) == nil {
+			google := googleFailure(out.Status, wire.Error, out.RequestID, "").Error
+			oauth.Error, oauth.Description = google.ProviderCode, google.Message
+		} else if form, err := url.ParseQuery(string(a.Body)); err == nil {
+			oauth.Error, oauth.Description = form.Get("error"), form.Get("error_description")
+		}
+	}
+	if oauthReason.MatchString(oauth.Error) {
+		out.ProviderCode = redact(oauth.Error, "")
+		if oauth.Description != "" {
+			out.Message = redact(oauth.Description, "")
+		}
+	}
+	return out
+}
+
+func providerRequestID(h http.Header) string {
+	return redact(first(h.Get("X-Goog-Request-Id"), h.Get("X-Request-Id"), h.Get("X-Guploader-Uploadid")), "")
+}
+
+func markUncertain(f *failure) {
+	if f.MayHaveApplied {
+		return
+	}
+	f.MayHaveApplied = true
+	if f.Message != "" {
+		f.Message += " — "
+	}
+	f.Message += "mutation may have been applied, check before a retry"
+}
+
 func transient(f *failure) bool {
 	return f.Status == 401 || f.Status == 408 || f.Status == 429 || f.Status >= 500 ||
 		f.Code == "out_of_capacity" || f.Code == "transport_error" || f.Code == "timeout"
@@ -79,22 +135,50 @@ func redact(text, secret string) string {
 	return safety.RedactSecrets(text)
 }
 
-func scrub(v any, secret string) any {
+type fieldRule struct {
+	Ref      string               `json:"ref"`
+	Withhold bool                 `json:"withhold"`
+	Fields   map[string]fieldRule `json:"fields"`
+	Each     *fieldRule           `json:"each"`
+}
+
+func scrub(v any, secret string, graph map[string]fieldRule, rule fieldRule, field string) any {
+	if rule.Ref != "" {
+		rule = graph[rule.Ref]
+	}
+	if v != nil && (rule.Withhold || secretField(field)) {
+		return "[WITHHELD: " + field + "]"
+	}
+	var each fieldRule
+	if rule.Each != nil {
+		each = *rule.Each
+	}
 	switch item := v.(type) {
 	case string:
+		// Cursors are protocol data, not prose: preserve the bytes used for the next request.
+		if field == "nextPageToken" || field == "pageToken" {
+			if secret != "" && strings.Contains(item, secret) {
+				return "[WITHHELD: " + field + "]"
+			}
+			return item
+		}
 		return redact(item, secret)
 	case []any:
 		for i := range item {
-			item[i] = scrub(item[i], secret)
+			item[i] = scrub(item[i], secret, graph, each, field)
 		}
 	case map[string]any:
 		out := make(map[string]any, len(item))
 		for k, child := range item {
-			if secretField(k) {
-				out[k] = "[REDACTED]"
-			} else {
-				out[redact(k, secret)] = scrub(child, secret)
+			childRule, ok := rule.Fields[k]
+			if !ok {
+				childRule = each
 			}
+			if field == "headers" { // also protect headers inside schema-less log payloads
+				childRule.Withhold = true
+			}
+			name := redact(k, secret)
+			out[name] = scrub(child, secret, graph, childRule, name)
 		}
 		return out
 	}
@@ -108,13 +192,12 @@ func secretField(field string) bool {
 	switch name {
 	case "accesstoken", "refreshtoken", "idtoken", "oauthtoken", "securitytoken", "token", "authorization",
 		"password", "passworddata", "passwd", "privatekey", "privatekeyid", "privatekeydata", "clientsecret",
-		"secretvalue", "sharedsecret", "oauth2clientsecret", "apikey", "verificationcode", "initialaccesstoken":
+		"secretvalue", "sharedsecret", "oauth2clientsecret", "apikey", "verificationcode", "initialaccesstoken",
+		"authtoken", "servicekey", "routingkey", "cak", "ckn":
 		return true
 	}
 	return false
 }
-
-func clean(data any) any { return scrub(data, "") }
 
 func (e executor) pages(ctx context.Context, s *session, op operation, r *request) Result {
 	var all map[string]any
@@ -122,7 +205,7 @@ func (e executor) pages(ctx context.Context, s *session, op operation, r *reques
 	seen := map[string]bool{cursor: true}
 	sum := 0
 	for range pageLimit {
-		out, _, size := e.send(ctx, s, op, r, true)
+		out, _, size := e.send(ctx, s, op, r, true, true)
 		if !out.OK {
 			return out
 		}
@@ -238,11 +321,12 @@ func operationDone(service string, out Result) bool {
 	return done
 }
 
-func namedWaiter(svc service) (operation, bool) {
+func namedWaiter(svc service, resource string) (operation, bool) {
 	for _, name := range slices.Sorted(maps.Keys(svc.Operations)) {
 		op := svc.Operations[name]
 		if (name == "operations.get" || strings.HasSuffix(name, ".operations.get")) && op.Method == "GET" &&
-			len(op.Parameters) == 1 && op.Parameters["name"].Location == "path" && refusal(op) == "" {
+			len(op.Parameters) == 1 && op.Parameters["name"].Location == "path" && refusal(op) == "" &&
+			(resource == "" || matchesPattern(op.Parameters["name"].Pattern, resource)) {
 			return op, true
 		}
 	}
@@ -253,7 +337,7 @@ func hasWaiter(service string, svc service, r *request) bool {
 	if service == "compute" {
 		return r.paths["project"] != ""
 	}
-	_, ok := namedWaiter(svc)
+	_, ok := namedWaiter(svc, "")
 	return ok
 }
 
@@ -277,7 +361,7 @@ func waiter(service string, svc service, original *request, out Result) (operati
 			return operation{}, nil
 		}
 		params["name"] = out.Operation
-		op, _ = namedWaiter(svc)
+		op, _ = namedWaiter(svc, out.Operation)
 	}
 	if op.Method != "GET" {
 		return operation{}, nil
@@ -305,7 +389,7 @@ func (e executor) wait(ctx context.Context, s *session, service string, svc serv
 			failure.Data, failure.Operation = out.Data, out.Operation
 			return failure
 		}
-		next, id, _ := e.send(ctx, s, op, r, true)
+		next, id, _ := e.send(ctx, s, op, r, true, true)
 		if next.OK {
 			next = operationResult(service, next, id)
 			if next.Operation != out.Operation {

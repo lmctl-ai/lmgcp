@@ -63,11 +63,12 @@ func decodeSettings(raw string, opts *settings) bool {
 }
 
 type failure struct {
-	Code         string `json:"code"`
-	Status       int    `json:"status,omitempty"`
-	ProviderCode string `json:"provider_code,omitempty"`
-	RequestID    string `json:"request_id,omitempty"`
-	Message      string `json:"message,omitempty"`
+	Code           string `json:"code"`
+	Status         int    `json:"status,omitempty"`
+	ProviderCode   string `json:"provider_code,omitempty"`
+	RequestID      string `json:"request_id,omitempty"`
+	Message        string `json:"message,omitempty"`
+	MayHaveApplied bool   `json:"may_have_applied,omitempty"`
 }
 
 type Result struct {
@@ -84,14 +85,15 @@ func reject(code, message string) Result {
 }
 
 type session struct {
-	client *http.Client
-	origin string
-	token  auth.TokenProvider
+	client     *http.Client
+	origin     string
+	token      auth.TokenProvider
+	redactions map[string]fieldRule
 }
 
 type executor struct {
 	getenv  func(string) string
-	connect func(string, bool, func(string) string) (*session, string)
+	connect func(string, bool, func(string) string) (*session, *failure)
 	pause   func(context.Context, time.Duration) error
 }
 
@@ -153,10 +155,11 @@ func (e executor) execute(ctx context.Context, live, allow, dry bool, service, n
 	if dry || opts.DryRun {
 		return Result{OK: true, DryRun: true}
 	}
-	client, code := e.connect(svc.Origin, live, e.getenv)
-	if code != "" {
-		return reject(code, connectMessage(code))
+	client, problem := e.connect(svc.Origin, live, e.getenv)
+	if problem != nil {
+		return Result{Error: problem}
 	}
+	client.redactions = svc.Redactions
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(opts.TimeoutSeconds)*time.Second)
 	defer cancel()
 	var out Result
@@ -164,18 +167,17 @@ func (e executor) execute(ctx context.Context, live, allow, dry bool, service, n
 		out = e.pages(ctx, client, op, r)
 	} else {
 		var reqID string
-		out, reqID, _ = e.send(ctx, client, op, r, read || id != "")
+		out, reqID, _ = e.send(ctx, client, op, r, read, read || id != "")
 		if out.OK && op.LongRunning {
 			out = operationResult(service, out, reqID)
+			if !read && out.Error != nil && out.Error.Code == "invalid_operation_response" {
+				markUncertain(out.Error)
+			}
 			if out.OK && opts.Wait {
 				out = e.wait(ctx, client, service, svc, r, out)
 			}
 		}
 	}
-	// Preserve the provider's JSON shape while suppressing recognized credential fields and values.
-	out.Data = clean(out.Data)
-	out.NextPage = safety.RedactSecrets(out.NextPage)
-	out.Operation = safety.RedactSecrets(out.Operation)
 	return out
 }
 
@@ -192,7 +194,9 @@ func connectMessage(code string) string {
 	}
 }
 
-func connect(origin string, live bool, getenv func(string) string) (*session, string) {
+func connectFailure(code string) *failure { return reject(code, connectMessage(code)).Error }
+
+func connect(origin string, live bool, getenv func(string) string) (*session, *failure) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil // including in emulator mode: never send credentials to an ambient proxy
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -200,28 +204,28 @@ func connect(origin string, live bool, getenv func(string) string) (*session, st
 		u, err := url.Parse(endpoint)
 		if err != nil || live || u.Scheme != "http" || u.User != nil || u.ForceQuery || u.RawQuery != "" || u.Fragment != "" ||
 			(u.Path != "" && u.Path != "/") || u.RawPath != "" {
-			return nil, "invalid_endpoint"
+			return nil, connectFailure("invalid_endpoint")
 		}
 		if u.Hostname() == "localhost" {
 			// Do not resolve a caller-controlled hosts file for our loopback exception.
 			u.Host = "127.0.0.1" + strings.TrimPrefix(u.Host, "localhost")
 		}
 		if ip := net.ParseIP(u.Hostname()); ip == nil || !ip.IsLoopback() {
-			return nil, "invalid_endpoint"
+			return nil, connectFailure("invalid_endpoint")
 		}
-		return &session{client: client, origin: strings.TrimSuffix(u.String(), "/")}, ""
+		return &session{client: client, origin: strings.TrimSuffix(u.String(), "/")}, nil
 	}
 	if !live {
-		return nil, "live_required"
+		return nil, connectFailure("live_required")
 	}
 	if getenv("GOOGLE_SDK_GO_LOGGING_LEVEL") != "" || getenv("GOOGLE_SDK_GO_EXPERIMENTAL_LOGGING") != "" {
-		return nil, "sdk_debug_must_be_unset"
+		return nil, connectFailure("sdk_debug_must_be_unset")
 	}
 	creds, err := credentials.DetectDefault(&credentials.DetectOptions{Scopes: []string{"https://www.googleapis.com/auth/cloud-platform"}})
 	if err != nil {
-		return nil, "credentials_unavailable"
+		return nil, credentialFailure("credentials_unavailable", connectMessage("credentials_unavailable"), err)
 	}
-	return &session{client: client, origin: origin, token: creds}, ""
+	return &session{client: client, origin: origin, token: creds}, nil
 }
 
 func pause(ctx context.Context, d time.Duration) error {
@@ -235,19 +239,35 @@ func pause(ctx context.Context, d time.Duration) error {
 	}
 }
 
-func (e executor) send(ctx context.Context, s *session, op operation, r *request, retry bool) (Result, string, int) {
+func (e executor) send(ctx context.Context, s *session, op operation, r *request, read, retry bool) (Result, string, int) {
+	var lastHTTP *failure
+	uncertain := false
 	for attempt := 0; ; attempt++ {
 		attemptCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
-		out, id, size := s.sendOnce(attemptCtx, op, r)
+		out, id, size := s.sendOnce(attemptCtx, op, r, read)
 		cancel()
-		if out.OK || !retry || attempt == 2 || !transient(out.Error) || e.pause(ctx, time.Second<<attempt) != nil {
-			// If the deadline expired during backoff, retain a real Google error (notably an auth error).
+		if out.OK {
+			return out, id, size
+		}
+		uncertain = uncertain || out.Error.MayHaveApplied
+		if out.Error.Status >= 400 {
+			lastHTTP = out.Error
+		}
+		if !retry || attempt == 2 || !transient(out.Error) || e.pause(ctx, time.Second<<attempt) != nil {
+			// A retry can time out without an HTTP status. Keep the earlier Google diagnosis.
+			if out.Error.Status == 0 && lastHTTP != nil && (out.Error.Code == "timeout" || ctx.Err() != nil && out.Error.Code == "transport_error") {
+				out.Error = lastHTTP
+				id = lastHTTP.RequestID
+			}
+			if uncertain {
+				markUncertain(out.Error)
+			}
 			return out, id, size
 		}
 	}
 }
 
-func (s *session) sendOnce(ctx context.Context, op operation, r *request) (Result, string, int) {
+func (s *session) sendOnce(ctx context.Context, op operation, r *request, read bool) (Result, string, int) {
 	var body io.Reader
 	if r.body != nil {
 		b, err := json.Marshal(r.body)
@@ -272,17 +292,21 @@ func (s *session) sendOnce(ctx context.Context, op operation, r *request) (Resul
 	if s.token != nil {
 		token, err := s.token.Token(ctx)
 		if err != nil || token == nil || token.Value == "" {
-			return reject("authentication_failed", "could not get a Google access token"), "", 0
+			return Result{Error: credentialFailure("authentication_failed", "could not get a Google access token", err)}, "", 0
 		}
 		secret = token.Value
 		req.Header.Set("Authorization", "Bearer "+secret)
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return transportFailure(err), "", 0
+		out := transportFailure(err)
+		if !read {
+			markUncertain(out.Error)
+		}
+		return out, "", 0
 	}
 	defer resp.Body.Close()
-	id := redact(first(resp.Header.Get("X-Goog-Request-Id"), resp.Header.Get("X-Request-Id"), resp.Header.Get("X-Guploader-Uploadid")), secret)
+	id := redact(providerRequestID(resp.Header), secret)
 	b, err := io.ReadAll(io.LimitReader(resp.Body, responseLimit+1))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		// Even if reading the body races the deadline, the HTTP status is known.
@@ -290,33 +314,45 @@ func (s *session) sendOnce(ctx context.Context, op operation, r *request) (Resul
 		if len(b) <= responseLimit {
 			_ = json.Unmarshal(b, &wire)
 		}
-		return googleFailure(resp.StatusCode, wire.Error, id, secret), id, len(b)
+		out := googleFailure(resp.StatusCode, wire.Error, id, secret)
+		if !read && (resp.StatusCode == 408 || resp.StatusCode >= 500) && out.Error.Code != "out_of_capacity" {
+			markUncertain(out.Error)
+		}
+		return out, id, len(b)
+	}
+	badBody := func(out Result) (Result, string, int) {
+		if !read {
+			markUncertain(out.Error)
+		}
+		out.Error.Status, out.Error.RequestID = resp.StatusCode, id
+		return out, id, len(b)
 	}
 	if err != nil {
-		return transportFailure(err), id, len(b)
+		return badBody(transportFailure(err))
 	}
 	if len(b) > responseLimit {
-		return reject("response_too_large", "Google response exceeds 16 MiB"), id, len(b)
+		return badBody(reject("response_too_large", "Google response exceeds 16 MiB"))
 	}
 	var data any
 	if len(bytes.TrimSpace(b)) != 0 {
 		d := json.NewDecoder(bytes.NewReader(b))
 		d.UseNumber()
 		if d.Decode(&data) != nil || d.Decode(new(any)) != io.EOF {
-			return reject("invalid_response", "Google did not return a single JSON value"), id, len(b)
+			return badBody(reject("invalid_response", "Google did not return a single JSON value"))
 		}
 	}
-	if secret != "" {
-		data = scrub(data, secret)
-	}
-	out := Result{OK: true, Data: data}
+	out := Result{OK: true}
 	if m, ok := data.(map[string]any); ok {
 		if v, present := m["nextPageToken"]; present && v != nil {
 			if out.NextPage, ok = v.(string); !ok {
-				return reject("pagination_invalid_cursor", "nextPageToken is not a string"), id, len(b)
+				return badBody(reject("pagination_invalid_cursor", "nextPageToken is not a string"))
+			}
+			if secret != "" && strings.Contains(out.NextPage, secret) {
+				return badBody(reject("pagination_invalid_cursor", "nextPageToken contains an authentication credential"))
 			}
 		}
 	}
+	out.Data = scrub(data, secret, s.redactions, s.redactions[op.Response], "")
 	return out, id, len(b)
 }
 

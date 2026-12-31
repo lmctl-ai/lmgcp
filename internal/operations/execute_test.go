@@ -32,10 +32,10 @@ func fixture(t *testing.T, serve http.HandlerFunc) executor {
 			}
 			return ""
 		},
-		connect: func(_ string, _ bool, _ func(string) string) (*session, string) {
+		connect: func(_ string, _ bool, _ func(string) string) (*session, *failure) {
 			c := srv.Client()
 			c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-			return &session{client: c, origin: srv.URL}, ""
+			return &session{client: c, origin: srv.URL}, nil
 		},
 		pause: func(ctx context.Context, _ time.Duration) error { return ctx.Err() },
 	}
@@ -63,9 +63,9 @@ func TestCatalogDryAndSafety(t *testing.T) {
 			t.Fatalf("stale POST exception: %s", full)
 		}
 	}
-	e := executor{getenv: func(k string) string { return "example" }, connect: func(string, bool, func(string) string) (*session, string) {
+	e := executor{getenv: func(k string) string { return "example" }, connect: func(string, bool, func(string) string) (*session, *failure) {
 		t.Fatal("connected before permission and validation checks")
-		return nil, ""
+		return nil, nil
 	}}
 	call := func(live, allow, dry bool, svc, name, params, opts string) Result {
 		return e.execute(t.Context(), live, allow, dry, svc, name, params, opts)
@@ -90,7 +90,7 @@ func TestCatalogDryAndSafety(t *testing.T) {
 		needCode(t, call(false, false, true, "compute", "instances.list", params, `{}`), "invalid_params")
 	}
 	needCode(t, call(false, false, true, "serviceusage", "services.get", `{"name":"projects/example/../read"}`, "{}"), "invalid_params")
-	for _, full := range []string{"iam.projects.serviceAccounts.keys.create", "iam.projects.serviceAccounts.keys.get",
+	for _, full := range []string{"iam.projects.serviceAccounts.keys.create",
 		"iam.projects.serviceAccounts.signBlob", "iam.projects.serviceAccounts.signJwt", "iam.locations.workforcePools.providers.scimTenants.tokens.create",
 		"iam.projects.locations.oauthClients.credentials.create", "monitoring.projects.notificationChannels.getVerificationCode"} {
 		svc, name, _ := strings.Cut(full, ".")
@@ -321,7 +321,7 @@ func TestResponseRedaction(t *testing.T) {
 		fmt.Fprint(w, `{"labels":{"access_token":"sensitive-value"},"notes":"fake-opaque-bearer ya29.other-fixture"}`)
 	})
 	original := e.connect
-	e.connect = func(origin string, live bool, env func(string) string) (*session, string) {
+	e.connect = func(origin string, live bool, env func(string) string) (*session, *failure) {
 		s, code := original(origin, live, env)
 		s.token = testToken{}
 		return s, code

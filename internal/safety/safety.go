@@ -24,12 +24,13 @@ const (
 )
 
 var (
-	reOAuthToken  = regexp.MustCompile(`ya29\.[A-Za-z0-9._\-]+`)
-	reAPIKey      = regexp.MustCompile(`AIza[0-9A-Za-z._\-]{10,}`)
-	rePEMKey      = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----`)
-	reJSONPrivKey = regexp.MustCompile(`"private_key"\s*:\s*"[^"]*"`)
-	reConnString  = regexp.MustCompile(`(postgres|postgresql|mysql|mariadb|mongodb|redis|sqlserver)://[^:\s/]+:[^@\s]+@`)
-	reKVSecret    = regexp.MustCompile(`(?i)(password|passwd|secret_value|client_secret|access_token|refresh_token|private_key_id|session_token)\s*([=:])\s*([^\s,;"]+)`)
+	reOAuthToken   = regexp.MustCompile(`ya29\.[A-Za-z0-9._\-]+`)
+	reAPIKey       = regexp.MustCompile(`AIza[0-9A-Za-z._\-]{10,}`)
+	reAnthropicKey = regexp.MustCompile(`sk-ant-[0-9A-Za-z._-]+`)
+	rePEMKey       = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----`)
+	reJSONPrivKey  = regexp.MustCompile(`"private_key"\s*:\s*"[^"]*"`)
+	reConnString   = regexp.MustCompile(`(postgres|postgresql|mysql|mariadb|mongodb|redis|sqlserver)://[^:\s/]+:[^@\s]+@`)
+	reKVSecret     = regexp.MustCompile(`(?i)(password|passwd|secret_value|client_secret|access_token|refresh_token|private_key_id|session_token)\s*([=:])\s*([^\s,;"]+)`)
 )
 
 // RedactSecrets scrubs tokens, keys, passwords, connection credentials, and secret payloads.
@@ -41,6 +42,7 @@ func RedactSecrets(s string) string {
 	out = reJSONPrivKey.ReplaceAllString(out, `"private_key":"[REDACTED]"`)
 	out = reOAuthToken.ReplaceAllString(out, "ya29.[REDACTED]")
 	out = reAPIKey.ReplaceAllString(out, "AIza[REDACTED]")
+	out = reAnthropicKey.ReplaceAllString(out, "sk-ant-[REDACTED]")
 	out = reConnString.ReplaceAllString(out, "$1://[REDACTED]@")
 	out = reKVSecret.ReplaceAllString(out, "$1$2[REDACTED]")
 	return out

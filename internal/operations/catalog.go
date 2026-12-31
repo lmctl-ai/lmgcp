@@ -24,6 +24,7 @@ type parameter struct {
 	Required bool     `json:"required,omitempty"`
 	Repeated bool     `json:"repeated,omitempty"`
 	Enum     []string `json:"enum,omitempty"`
+	Pattern  string   `json:"pattern,omitempty"`
 }
 
 type operation struct {
@@ -44,6 +45,7 @@ type service struct {
 	Version    string               `json:"version"`
 	Revision   string               `json:"revision"`
 	Operations map[string]operation `json:"operations"`
+	Redactions map[string]fieldRule `json:"redactions"`
 }
 
 var catalog = sync.OnceValue(func() map[string]service {
