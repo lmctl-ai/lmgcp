@@ -40,9 +40,31 @@ for name in LMGCP_PROJECT LMGCP_ZONE LMGCP_VM_NAME; do need "$name"; done
 proxy_key=${LLMPROXY_KEY:-}
 export -n proxy_key
 unset LLMPROXY_KEY
+scratch=$(mktemp -d)
+restore_needed=0
+cleanup() {
+    if ((restore_needed)); then
+        if [[ -n ${target:-} ]] && set_idle 60; then
+            pass 'restored 60-minute idle timer during cleanup'
+        else
+            printf '%s\n' 'FAIL: could not restore idle timer during cleanup; restore 60 minutes before using the retained VM' >&2
+        fi
+    fi
+    rm -rf -- "$scratch"
+}
+trap cleanup EXIT
+
 scope=(--project "$LMGCP_PROJECT" --zone "$LMGCP_ZONE" --quiet)
 describe() { "$GCLOUD" compute instances describe "$LMGCP_VM_NAME" "${scope[@]}" --format=json 2>/dev/null; }
-recipe_action() { "$LMSCRIPT" "$recipe" --action "$@" --zone "$LMGCP_ZONE" --name "$LMGCP_VM_NAME" >/dev/null 2>&1; }
+recipe_action() {
+    local log=$scratch/recipe.log
+    if "$LMSCRIPT" "$recipe" --action "$@" --zone "$LMGCP_ZONE" --name "$LMGCP_VM_NAME" >"$log" 2>&1; then
+        return 0
+    fi
+    printf 'lmgcp %s failed (last lines of %s):\n' "$1" "$log" >&2
+    tail -n 20 "$log" >&2 || true
+    return 1
+}
 [[ -r $recipe ]] || fail 'agent-vm recipe not readable'
 if [[ $1 == --delete ]]; then
     # Do not delete a similarly named instance which this recipe did not create.
@@ -67,19 +89,6 @@ short_idle=${VM_TEST_IDLE_MINUTES:-2}
 startup=${LMGCP_VM_STARTUP_FILE:-$here/startup.sh}
 for file in "$startup" "$LMGCP_VM_SSH_KEY_FILE" "$VM_SSH_IDENTITY" "$VM_SETUP_SCRIPT"; do [[ -r $file ]] || fail 'missing startup, setup, or SSH key file'; done
 
-scratch=$(mktemp -d)
-restore_needed=0
-cleanup() {
-    if ((restore_needed)); then
-        if [[ -n ${target:-} ]] && set_idle 60; then
-            pass 'restored 60-minute idle timer during cleanup'
-        else
-            printf '%s\n' 'FAIL: could not restore idle timer during cleanup; restore 60 minutes before using the retained VM' >&2
-        fi
-    fi
-    rm -rf -- "$scratch"
-}
-trap cleanup EXIT
 known_hosts=${VM_SSH_KNOWN_HOSTS:-$scratch/known_hosts}
 host_policy=yes
 if [[ ${VM_SSH_TRUST_NEW:-} == 1 ]]; then host_policy=accept-new; fi
