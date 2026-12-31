@@ -26,7 +26,8 @@ func secretField(field string) bool {
 		"password", "passworddata", "passwd", "privatekey", "privatekeyid", "privatekeydata", "clientsecret",
 		"secretvalue", "sharedsecret", "oauth2clientsecret", "apikey", "verificationcode", "initialaccesstoken",
 		"authtoken", "servicekey", "routingkey", "cak", "ckn", "pagetoken", "nextpagetoken",
-		"credential", "credentials", "secretaccesskey", "presharedkey", "rawkey", "rsaencryptedkey":
+		"credential", "credentials", "secretaccesskey", "presharedkey", "rawkey", "rsaencryptedkey",
+		"pairingkey":
 		return true
 	}
 	return false

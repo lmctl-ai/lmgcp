@@ -6,24 +6,24 @@ By user decision, **local build and `./test.sh` are the primary verification gat
 
 ```bash
 # Stamp version (or pass explicit X.Y.Z), build binary, and regenerate embedded schema if signatures changed:
-./scripts/stamp-version.sh 0.1.6
+./scripts/stamp-version.sh 0.2.0
 CGO_ENABLED=0 go build -o bin/lmgcp ./cmd/lmgcp
 python3 scripts/gen-schema.py ./bin/lmgcp schema/lmgcp.dsl.json
 CGO_ENABLED=0 go build -o bin/lmgcp ./cmd/lmgcp
 
-# Run the full 57-check offline verification suite:
+# Run the full offline verification suite:
 ./test.sh
 ```
 
 > **Go Module Note**: Do not add unused blank imports of `cloud.google.com/go/*` subpackages and run `go mod tidy`; `go.mod` and `go.sum` pin the exact required Google Cloud Go SDK packages (`cloud.google.com/go/auth`, `cloud.google.com/go/compute/metadata`, `google.golang.org/api`).
 
-## What `./test.sh` Verifies (57 Checks)
+## What `./test.sh` Verifies
 
 1. Executable existence and Linux Rule 14 linkage (`CGO_ENABLED=0` static Go binary / glibc allowlist, zero GPL/LGPL libraries).
 2. CLI contracts: `--version`, `--help`, `--notices`, `--lmcode-schema`, `--lmcode-schema --json`, `--lmcode-signatures`, `--lmcode-signatures --without-std`, and `--sweep`.
 3. Schema & signature parity:
-   - `lmscript --lmcode-signatures --without-std schema/lmgcp.dsl.json` matches `./bin/lmgcp --lmcode-signatures --without-std` (298 host signatures).
-   - `lmscript --lmcode-signatures schema/lmgcp.dsl.json` matches `./bin/lmgcp --lmcode-signatures` (370 total signatures).
+   - `lmscript --lmcode-signatures --without-std schema/lmgcp.dsl.json` matches `./bin/lmgcp --lmcode-signatures --without-std` (301 host signatures).
+   - `lmscript --lmcode-signatures schema/lmgcp.dsl.json` matches `./bin/lmgcp --lmcode-signatures` (527 total signatures).
    - `./bin/lmgcp --lmcode-schema --json` is byte-identical to `schema/lmgcp.dsl.json`.
 4. Error & memory budget exit codes:
    - Invalid CLI flags exit `2`.
@@ -36,7 +36,8 @@ CGO_ENABLED=0 go build -o bin/lmgcp ./cmd/lmgcp
 
 ## 5-Platform Release Workflow (`.github/workflows/ci.yml`)
 
-- Runs on code pushes to `main`, `v*` tags, and `workflow_dispatch` using fake endpoints only (no OIDC, no cloud credentials).
+- Triggers are pushes to `main` and `workflow_dispatch`; both use fake endpoints only (no OIDC, no cloud credentials). A tag push alone starts nothing.
+- A push to `main` releases `v<MAJOR.MINOR of VERSION>.<run number>`. A dispatch on a `v*` tag releases exactly that tag's version. A dispatch on a branch releases nothing.
 - Matrix builds native binaries across 5 targets: `linux-x64` (`ubuntu-22.04`), `linux-arm64` (`ubuntu-22.04-arm`), `macos-arm64` (`macos-15`), `macos-x64` (`macos-15-intel`), and `windows-x64` (`windows-2022`). While cross-repo rules permit Windows to be a stub early when native C/C++ dependencies require it, `lmgcp-windows-x64.exe` is a full functional `CGO_ENABLED=0` Go binary that passes the entire `./test.sh` suite on Windows.
 - The `release` job verifies `dist/lmgcp-linux-x64 --version` against the release tag, generates `SHA256SUMS`, and publishes all 6 assets (`5` platform binaries + `SHA256SUMS`) to GitHub Releases.
 
@@ -45,7 +46,10 @@ CGO_ENABLED=0 go build -o bin/lmgcp ./cmd/lmgcp
 - **`v0.1.1`**: Initial `lmgcp` host, 16-domain fake GCP server, safety guardrails, and first 26 examples.
 - **`v0.1.2`**: Added `RunLedger` price table, per-example cost cap enforcement (`$0.05` default / `$0.25` hard ceiling), `estimated cost: $0.00xx` output, and README cost notes.
 - **`v0.1.4`**: Expanded gallery to 40 `.lms` cloud stories and updated `schema/lmgcp.dsl.json` to omit built-in `lmcode_std_v1` definitions for `lmscript >= 0.2.420`.
-- **`v0.1.6` (Latest)**: Added all 40 `lmcloud` (OpenTofu) equivalents under `compare/`, `compare/run.sh` (portable to macOS Bash 3.2 and BSD userland), `compare/RESULTS.md`, and KMS ledger cleanup in `CleanupLedger()`.
+- **`v0.1.6`**: Added all 40 `lmcloud` (OpenTofu) equivalents under `compare/`, `compare/run.sh` (portable to macOS Bash 3.2 and BSD userland), `compare/RESULTS.md`, and KMS ledger cleanup in `CleanupLedger()`.
+
+- **`v0.1.7` .. `v0.1.30`**: releases made by pushes to `main`.
+- **`v0.2.0`**: General `lmgcp gcp call`, retained Spot VMs with `recipes/agent-vm`, live sweep fixes. See [`CHANGELOG.md`](../CHANGELOG.md).
 
 ## Host flag cutover
 

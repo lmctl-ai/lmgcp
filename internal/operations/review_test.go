@@ -99,6 +99,25 @@ func TestSensitiveFieldsWithheldWithoutBreakingInventory(t *testing.T) {
 	}
 }
 
+// A Partner Interconnect pairing key lets its holder ask a partner for a connection to this network.
+func TestAttachmentPairingKeyIsWithheld(t *testing.T) {
+	for _, body := range []string{
+		`{"name":"keep","pairingKey":"hidden-pairing-key/us-test1/1"}`,
+		`{"items":[{"name":"keep","pairingKey":"hidden-pairing-key/us-test1/1"}]}`,
+	} {
+		e := fixture(t, func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, body) })
+		op, params := "interconnectAttachments.get", `{"region":"test-r","interconnectAttachment":"a"}`
+		if strings.Contains(body, "items") {
+			op, params = "interconnectAttachments.list", `{"region":"test-r"}`
+		}
+		out := e.execute(t.Context(), true, false, false, "compute", op, params, `{}`)
+		b, _ := json.Marshal(out)
+		if !out.OK || strings.Contains(string(b), "hidden-pairing-key") || !strings.Contains(string(b), "[WITHHELD: pairingKey]") || !strings.Contains(string(b), "keep") {
+			t.Fatalf("pairing key not withheld: %s", b)
+		}
+	}
+}
+
 func TestPageTokensPreserved(t *testing.T) {
 	const token = "ya29.looks-like-a-credential"
 	e := fixture(t, func(w http.ResponseWriter, r *http.Request) {

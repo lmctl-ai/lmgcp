@@ -1,6 +1,6 @@
 # Live GCP Testing Procedure (`lmgcp`)
 
-**Status**: **Pending user test.** No live Google Cloud project has been accessed during development or CI. Unless `LMGCP_LIVE=1` is explicitly exported in the environment, `lmgcp` binds all Google Cloud Go SDK clients to its in-process loopback REST server (`internal/fakegcp`) with `option.WithoutAuthentication()`.
+**Status**: the general `lmgcp gcp call`, retained Spot VMs with `recipes/agent-vm`, and the live sweep were verified against Google Cloud on 2026-12-31. A live run of the 40 examples and their `compare/` equivalents is not recorded; they are verified offline. Unless `LMGCP_LIVE=1` is explicitly exported in the environment, `lmgcp` binds all Google Cloud Go SDK clients to its in-process loopback REST server (`internal/fakegcp`) with `option.WithoutAuthentication()`.
 
 Public GitHub Actions CI never uses GCP credentials or OIDC. Perform live testing locally on your own machine against a dedicated non-production sandbox GCP project.
 
@@ -12,7 +12,7 @@ Download the latest release binary for your platform (or build locally with `go 
 
 ```bash
 mkdir -p lmgcp-live-check && cd lmgcp-live-check
-gh release download v0.1.6 --repo lmctl-ai/lmgcp --pattern lmgcp-linux-x64 --pattern SHA256SUMS
+gh release download --repo lmctl-ai/lmgcp --pattern lmgcp-linux-x64 --pattern SHA256SUMS
 sha256sum --ignore-missing --check SHA256SUMS
 chmod +x lmgcp-linux-x64
 ./lmgcp-linux-x64 --version

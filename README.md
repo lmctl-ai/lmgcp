@@ -5,7 +5,7 @@ Documentation: [Quick reference](https://www.lmctl.com/tools/lmgcp/) · [LLM ski
 ![GCP Resource Dependency Graph & Multi-VPC Topology](docs/images/08_vpc_resource_topology_graph.png)
 *Run this story: `lmctl https://raw.githubusercontent.com/lmctl-ai/lmgcp/main/examples/08_vpc_resource_topology_graph.lms` — Running this example costs about **$0.00** (read-only discovery; estimated from price table, not yet measured live; prices vary by region).*
 
-**`lmgcp`** is a single-binary Google Cloud Platform (`cloud.google.com/go` + `google.golang.org/api`, Apache-2.0) scripting host built on [`lmcode-go`](https://github.com/lmctl-ai/lmcode-go) for `lmscript` (`lmctl`). It exposes **370 typed DSL signatures** across **16 Google Cloud services**—Compute Engine, VPC Networks/Subnets/Firewalls, Cloud Storage (GCS), Pub/Sub, Cloud Run v2, Cloud SQL, Cloud Firestore, BigQuery, IAM, Secret Manager (metadata-only), Cloud KMS, GKE, Artifact Registry, Cloud DNS, Cloud Logging, and Cloud Monitoring—with strict built-in **Cloud Safety & Cost Guardrails** and an in-process **Fake GCP REST Server** for zero-cost offline verification.
+**`lmgcp`** is a single-binary Google Cloud Platform (`cloud.google.com/go` + `google.golang.org/api`, Apache-2.0) scripting host built on [`lmcode-go`](https://github.com/lmctl-ai/lmcode-go) for `lmscript` (`lmctl`). It exposes **527 typed DSL signatures** across **16 Google Cloud services**—Compute Engine, VPC Networks/Subnets/Firewalls, Cloud Storage (GCS), Pub/Sub, Cloud Run v2, Cloud SQL, Cloud Firestore, BigQuery, IAM, Secret Manager (metadata-only), Cloud KMS, GKE, Artifact Registry, Cloud DNS, Cloud Logging, and Cloud Monitoring—with strict built-in **Cloud Safety & Cost Guardrails** and an in-process **Fake GCP REST Server** for zero-cost offline verification.
 
 ---
 
@@ -137,19 +137,19 @@ Every example in [`examples/`](examples/) measures its own cloud cost using the 
 2. **Zero Secret Exposure & Automatic Redaction**: `AccessSecretVersion` is intentionally omitted from the DSL surface (Secret Manager is metadata-only). All strings and errors pass through `safety.RedactSecrets()`, scrubbing `ya29.*` OAuth tokens, `AIza*` API keys, PEM blocks, JWTs, and password parameters into `[REDACTED]`.
 3. **Project & Account ID Masking**: `gcp.project()` and `gcp.masked_project()` mask project identifiers (`gcp-proj-****8f2a`) so real project or billing IDs never appear in logs, CSVs, or rendered PNGs.
 4. **Mandatory `lmgcp_` / `lmgcp-` Prefix & Run Labels**: Every mutating `create_*` / `deploy_*` call validates that the target resource name begins with `lmgcp_` or `lmgcp-` and attaches `lmgcp_test=<run-id>` and `lmgcp_created_at=<epoch>`.
-5. **Compute & SQL Cost/Shape Guardrails**: Only small/free-tier test shapes are permitted (`e2-micro`, `e2-small`, `e2-medium`, `f1-micro`, `g1-small`, `db-f1-micro`, `db-g1-small`, `db-custom-1-3840`). GPU shapes (`a2-*`, `g2-*`) and large shapes (`n2-standard-64`, `db-n1-highmem-32`) are rejected pre-flight.
-6. **RunLedger Ownership Enforcement**: Mutating or deleting a resource requires **both** the `lmgcp_` / `lmgcp-` prefix **and** ownership in the current run's `RunLedger`. Pre-existing resources cannot be modified or deleted. `gcp.cleanup_ledger()` tears down all run-owned resources in reverse dependency order (LIFO).
+5. **Compute & SQL Cost/Shape Guardrails**: Only small/free-tier test shapes are permitted (`e2-micro`, `e2-small`, `e2-medium`, `f1-micro`, `g1-small`, `db-f1-micro`, `db-g1-small`, `db-custom-1-3840`). GPU shapes (`a2-*`, `g2-*`) and large shapes (`n2-standard-64`, `db-n1-highmem-32`) are rejected pre-flight. A retained Spot VM (`compute_create_spot_vm`) may also use `e2-standard-2` or `e2-standard-4` with a 10-100 GB boot disk.
+6. **RunLedger Ownership Enforcement**: Mutating or deleting a resource requires **both** the `lmgcp_` / `lmgcp-` prefix **and** ownership in the current run's `RunLedger`. Pre-existing resources cannot be modified or deleted. `gcp.cleanup_ledger()` tears down all run-owned resources in reverse dependency order (LIFO). Retained Spot VMs are the exception: cleanup and the sweeper leave them, and a later run may start, stop or delete one that carries the keep marker.
 7. **Per-Example Cost Cap (`$0.05` Default / `$0.25` Hard Ceiling)**: The ledger prices every mutating resource and API request before creation and refuses to create the next resource if the running estimate would pass the example's cap.
 8. **Prefix search and orphan sweeper**: `gcp.find_prefix("lmgcp")` searches the account-wide fake/live inventory for every name beginning with the supplied prefix. `lmgcp --sweep [--older-than-hours N] [--delete]` remains ledger/tag guarded.
 
 ---
 
-## Covered Google Cloud Go SDK Services (16 APIs / 370 DSL Signatures)
+## Covered Google Cloud Go SDK Services (16 APIs / 527 DSL Signatures)
 
 | Service Family | Go SDK Package (`google.golang.org/api/...` & `cloud.google.com/go/...`) | DSL Types | Representative Methods on `gcp` Context |
 |---|---|---|---|
 | **Auth, Safety & Cost** | `cloud.google.com/go/auth`, `cloud.google.com/go/compute/metadata` | `Gcp` | `masked_project`, `auth_mode`, `is_live`, `redact`, `cost_cap_usd`, `set_cost_cap_usd`, `estimated_cost_usd`, `cost_report`, `write_cost_evidence`, `cleanup_ledger`, `sweep_dry_run`, `sweep_delete` |
-| **Compute Engine** | `google.golang.org/api/compute/v1` | `ComputeInstance` | `compute_list_instances`, `compute_get_instance`, `compute_create_instance`, `compute_stop_instance`, `compute_delete_instance` |
+| **Compute Engine** | `google.golang.org/api/compute/v1` | `ComputeInstance` | `compute_list_instances`, `compute_get_instance`, `compute_create_instance`, `compute_create_spot_vm`, `compute_start_instance`, `compute_stop_instance`, `compute_delete_instance` |
 | **VPC, Subnets & Firewalls** | `google.golang.org/api/compute/v1` | `VpcNetwork`, `Subnet`, `FirewallRule` | `network_list_vpcs`, `network_create_vpc`, `network_list_subnets`, `network_create_subnet`, `network_list_firewalls`, `network_get_firewall` |
 | **Cloud Storage (GCS)** | `google.golang.org/api/storage/v1` | `StorageBucket` | `storage_list_buckets`, `storage_create_bucket`, `storage_set_bucket_lifecycle`, `storage_put_object`, `storage_delete_bucket` |
 | **Cloud Pub/Sub** | `google.golang.org/api/pubsub/v1` | `PubsubTopic`, `PubsubSubscription` | `pubsub_create_topic`, `pubsub_create_subscription`, `pubsub_publish`, `pubsub_pull`, `pubsub_delete_topic` |
@@ -173,7 +173,7 @@ Every example in [`examples/`](examples/) measures its own cloud cost using the 
 # Build single native executable
 go build -o bin/lmgcp ./cmd/lmgcp
 
-# Inspect CLI flags, version, schema, and 370 DSL signatures
+# Inspect CLI flags, version, schema, and 527 DSL signatures
 ./bin/lmgcp --version
 ./bin/lmgcp --help
 ./bin/lmgcp --lmcode-schema --json
@@ -219,10 +219,16 @@ lmgcp gcp --dry-run call compute instances.list '{"zone":"<zone>"}'
 lmgcp gcp --live call compute instances.list '{"zone":"<zone>"}' '{"all_pages":true}'
 ```
 
+`services` lists the callable operations (1,540 across Compute Engine, Service Usage, Resource Manager, IAM, Billing,
+Budgets, Monitoring and Logging). Secret values in responses are withheld.
 The last two examples take the project from `LMGCP_PROJECT`; live Google calls use ADC. Mutations require
 `--live --allow-mutations` and a reusable caller UUID as `requestId` wherever Google supports it. Generic calls
 are not tracked by the typed cost or cleanup ledger. See [Google operations](durable-memory/gcp-operations.md)
 for the separate LMScript schema, request format, pagination, operation waits and credential exclusions.
+
+### Retained Spot VMs
+
+For work that spans several runs, [`recipes/agent-vm`](recipes/agent-vm/README.md) creates a Spot VM that keeps its disk, and shows its status, starts, stops and deletes it. Its startup script powers the VM off after an idle hour. The disk costs money until you delete the VM.
 
 ### `lmcloud` (OpenTofu) Equivalents & Side-by-Side Comparison (`compare/`)
 
