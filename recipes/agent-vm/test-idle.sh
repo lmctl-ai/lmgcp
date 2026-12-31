@@ -103,19 +103,23 @@ check 60; expect "CPU of another program stops" stops
 
 new
 ssh_conn 6000
-check 60; expect "silent ssh connection stops" stops
+check 55; expect "silent ssh connection gets a warning" stays "warned terminals"
+check 5; expect "silent ssh connection stops" stops
+new
 ssh_conn 9000
-check 60; expect "ssh keepalives stop" stops
+check 55; expect "ssh keepalives get a warning" stays "warned terminals"
+check 5; expect "ssh keepalives stop" stops
 ssh_conn 90000
 check 60; expect "ssh output stays" stays "ssh:bytes"
 new
 ssh_conn 100
 touch -a -d @1003000 "$IDLE_ROOT/dev/pts/0"
-check 60; expect "ssh typing stays" stays "ssh:input"
+check 60; expect "ssh typing stays" stays "tty:input"
 new
 ssh_conn 900000
 echo "600 sshd: unknown [net]" > "$IDLE_ROOT/ps"
-check 60; expect "a connection that has not logged in stops" stops
+check 55; expect "a connection that has not logged in is not activity" stays "warned terminals"
+check 5; expect "a connection that has not logged in stops" stops
 new
 echo "Accepted publickey for me" > "$IDLE_ROOT/journal"
 check 60; expect "a short ssh login stays" stays "ssh:login"
@@ -125,8 +129,43 @@ check 5
 now=$((now - 600))
 ssh_conn 100
 touch -a -d "@$((now + 240))" "$IDLE_ROOT/dev/pts/0"
-check 5; expect "typing after a backward clock step stays" stays "ssh:input"
-check 60; expect "idle after a backward clock step stops" stops
+check 5; expect "typing after a backward clock step stays" stays "tty:input"
+check 55; expect "idle after a backward clock step warns" stays "warned terminals"
+check 5; expect "idle after a backward clock step stops" stops
+
+new
+# A browser terminal under tmux has a PTY but neither an sshd ancestor nor a login record.
+proc 200 1 0 tmux
+proc 201 200 0 bash
+touch -a -d @1003300 "$IDLE_ROOT/dev/pts/8"
+check 60; expect "typing in a browser terminal stays" stays "tty:input"
+check 55; expect "browser terminal eventually gets a warning" stays "warned terminals"
+touch -a -d "@$((now + 20))" "$IDLE_ROOT/dev/pts/8"
+check 5; expect "typing after the warning cancels the stop" stays "tty:input"
+check 55; expect "the next idle period warns again" stays "warned terminals"
+check 5; expect "the next idle period stops" stops
+
+new
+proc 200 1 1 codex
+for n in 2 9; do touch -a -d @1 "$IDLE_ROOT/dev/pts/$n"; done
+check 50; expect "idle agent windows have not been warned early" stays "below limit"
+# An agent repaint is output, not input.
+for n in 2 9; do touch -m -d "@$((now + 120))" "$IDLE_ROOT/dev/pts/$n"; done
+proc 200 1 2 codex
+check 5; expect "warns every terminal five minutes before stop" stays "warned terminals"
+for n in 2 9; do
+  if ! grep -q 'Idle shutdown in 5 minutes' "$IDLE_ROOT/dev/pts/$n"; then
+    echo "FAIL missing warning on terminal $n"
+    failed=1
+  fi
+done
+check 2; expect "does not warn twice in one idle period" stays "within warning period"
+check 3; expect "an idle agent window still powers off" stops
+
+new
+touch -a -d @1 "$IDLE_ROOT/dev/pts/8"
+check 60; expect "missed warning tick still gives a terminal notice" stays "warned terminals"
+check 5; expect "late notice still gets five minutes" stops
 
 new
 echo $((1000000 + 7200)) > "$IDLE_ROOT/run/keep-awake"
@@ -151,9 +190,14 @@ check 60; expect "state that cannot be written stops" stops
 new
 rm -f "$IDLE_ROOT/proc/uptime"
 printf '#!/bin/sh\nexit 1\n' > "$IDLE_ROOT/usr/local/sbin/idle-stop"
-guard() { out=$(POWEROFF=$bin/poweroff "$IDLE_ROOT/usr/local/sbin/idle-stop-guard" 2>&1); }
+touch "$IDLE_ROOT/dev/pts/2"
+guard() { out=$(POWEROFF=$bin/poweroff PS_CMD=$bin/ps "$IDLE_ROOT/usr/local/sbin/idle-stop-guard" 2>&1); }
 for _ in {1..11}; do guard; done
 expect "11 failed checks stay" stays "11 of 12"
+if ! grep -q 'Shutdown in 5 minutes: the idle check is unavailable' "$IDLE_ROOT/dev/pts/2"; then
+  echo 'FAIL missing warning before the idle-check fail-safe stop'
+  failed=1
+fi
 guard
 expect "12 failed checks stop" stops "failed 12 times"
 

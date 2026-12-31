@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -114,6 +115,7 @@ type Server struct {
 	subnets           map[string]*compute.Subnetwork
 	firewalls         map[string]*compute.Firewall
 	instances         map[string]*compute.Instance
+	instanceSeq       uint64
 	zoneOps           map[string]*zoneOperation
 	zoneRequestOps    map[string]*zoneOperation
 	pendingInserts    map[string]bool
@@ -582,6 +584,8 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 					}
 					if s.startZoneOperation(w, zone, "insert", requestKey, func() {
 						delete(s.pendingInserts, key)
+						s.instanceSeq++
+						inst.Id = s.instanceSeq
 						setFakeInstanceIPs(&inst)
 						s.instances[key] = &inst
 						s.disks[key+"-boot"] = &compute.Disk{
@@ -594,8 +598,7 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 					return
 				}
 			} else if len(parts) == 6 {
-				name := parts[5]
-				key := zone + "/" + name
+				key := s.instanceKey(zone, parts[5])
 				if r.Method == http.MethodGet {
 					inst, ok := s.instances[key]
 					if !ok {
@@ -606,20 +609,22 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 					return
 				}
 				if r.Method == http.MethodDelete {
-					if _, exists := s.instances[key]; !exists {
+					inst, exists := s.instances[key]
+					if !exists {
 						writeNotFound(w, "instance not found: "+key)
 						return
 					}
 					s.startZoneOperation(w, zone, "delete", requestKey, func() {
-						delete(s.instances, key)
-						delete(s.disks, key+"-boot")
+						if s.instances[key] == inst {
+							delete(s.instances, key)
+							delete(s.disks, key+"-boot")
+						}
 					})
 					return
 				}
 			} else if len(parts) == 7 && r.Method == http.MethodPost {
-				name := parts[5]
 				action := parts[6]
-				key := zone + "/" + name
+				key := s.instanceKey(zone, parts[5])
 				inst, ok := s.instances[key]
 				if !ok {
 					writeNotFound(w, "instance not found: "+key)
@@ -652,6 +657,17 @@ func (s *Server) handleCompute(w http.ResponseWriter, r *http.Request, sub strin
 		}
 	}
 	writeErr(w, http.StatusNotFound, "unhandled compute route: "+sub)
+}
+
+func (s *Server) instanceKey(zone, ref string) string {
+	if id, err := strconv.ParseUint(ref, 10, 64); err == nil && id != 0 {
+		for key, inst := range s.instances {
+			if strings.HasPrefix(key, zone+"/") && inst.Id == id {
+				return key
+			}
+		}
+	}
+	return zone + "/" + ref
 }
 
 func setFakeInstanceIPs(inst *compute.Instance) {

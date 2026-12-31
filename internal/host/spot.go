@@ -32,6 +32,10 @@ var spotHourlyUSD = map[string]float64{
 }
 
 func (h *Host) ComputeCreateSpotVM(zone, name, machineType, image string, diskGB int64, sshUser, sshPublicKey, startupScript string) *ComputeInstance {
+	return h.createRetainedVM(zone, name, machineType, image, diskGB, sshUser, sshPublicKey, startupScript, "spot", "default", "", nil, false)
+}
+
+func (h *Host) createRetainedVM(zone, name, machineType, image string, diskGB int64, sshUser, sshPublicKey, startupScript, kind, network, subnet string, labels map[string]string, recipe bool) *ComputeInstance {
 	if zone == "" {
 		zone = h.zone
 	}
@@ -40,21 +44,40 @@ func (h *Host) ComputeCreateSpotVM(zone, name, machineType, image string, diskGB
 		return failedComputeInstance(zone, name)
 	}
 	if existing := h.existingComputeInstance(zone, name); existing != nil {
-		return existing
+		return h.checkAgentVMCreate(existing, recipe)
 	}
-	if err := h.ledger.ChargeSpotVM(machineType, name, spotHourlyUSD[machineType], diskGB); err != nil {
+	var subnetPath string
+	if recipe {
+		var err error
+		if subnetPath, err = h.agentVMNetwork(zone, network, subnet); err != nil {
+			h.fail(err)
+			return failedComputeInstance(zone, name)
+		}
+	}
+	scheduling := &compute.Scheduling{
+		ProvisioningModel: "SPOT", InstanceTerminationAction: "STOP",
+		AutomaticRestart: new(false), OnHostMaintenance: "TERMINATE",
+	}
+	charge := h.ledger.ChargeSpotVM
+	hourly := spotHourlyUSD[machineType]
+	if kind == "normal" {
+		scheduling = &compute.Scheduling{ProvisioningModel: "STANDARD"}
+		charge, hourly = h.ledger.ChargeStandardVM, standardHourlyUSD[machineType]
+	}
+	if err := charge(machineType, name, hourly, diskGB); err != nil {
 		h.fail(err)
 		return failedComputeInstance(zone, name)
 	}
-
+	labels = h.ledger.EnrichLabels(labels, h.createdAt())
+	labels[safety.KeepLabelKey] = "true"
+	if recipe {
+		labels[agentVMLabelKey] = agentVMLabelValue
+	}
 	req := &compute.Instance{
 		Name:        name,
 		MachineType: "zones/" + zone + "/machineTypes/" + machineType,
-		Labels:      h.ledger.EnrichLabels(map[string]string{safety.KeepLabelKey: "true"}, h.createdAt()),
-		Scheduling: &compute.Scheduling{
-			ProvisioningModel: "SPOT", InstanceTerminationAction: "STOP",
-			AutomaticRestart: new(false), OnHostMaintenance: "TERMINATE",
-		},
+		Labels:      labels,
+		Scheduling:  scheduling,
 		Disks: []*compute.AttachedDisk{{
 			Boot: true, AutoDelete: true, Type: "PERSISTENT",
 			InitializeParams: &compute.AttachedDiskInitializeParams{
@@ -62,7 +85,8 @@ func (h *Host) ComputeCreateSpotVM(zone, name, machineType, image string, diskGB
 			},
 		}},
 		NetworkInterfaces: []*compute.NetworkInterface{{
-			Network:       "global/networks/default",
+			Network:       "global/networks/" + network,
+			Subnetwork:    subnetPath,
 			AccessConfigs: []*compute.AccessConfig{{Name: "External NAT", Type: "ONE_TO_ONE_NAT"}},
 		}},
 		// An empty explicit list prevents attaching the default service account.
@@ -78,7 +102,7 @@ func (h *Host) ComputeCreateSpotVM(zone, name, machineType, image string, diskGB
 			{Key: "enable-oslogin", Value: new("false")},
 		}},
 	}
-	return h.insertComputeInstance(zone, req)
+	return h.checkAgentVMCreate(h.insertComputeInstance(zone, req), recipe)
 }
 
 func validateSpotVM(zone, name, machineType, image string, diskGB int64, sshUser, sshPublicKey, startupScript string) error {
