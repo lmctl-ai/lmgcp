@@ -1,0 +1,259 @@
+#!/bin/bash
+# Startup script of the agent VM. Runs as root on every boot and is safe to repeat.
+# Installs a systemd timer that powers the machine off after IDLE_MINUTES without activity.
+# Settings: /etc/idle-stop.conf. Decisions: journalctl -u idle-stop.
+# To hold the machine up: echo $(( $(date +%s) + 7200 )) | sudo tee /run/keep-awake
+# IDLE_ROOT and SYSTEMCTL are for test-idle.sh.
+set -euo pipefail
+
+root=${IDLE_ROOT:-}
+systemctl=${SYSTEMCTL:-systemctl}
+if [ -z "$root" ] && [ "$(id -u)" -ne 0 ]; then
+  echo "startup.sh must run as root" >&2
+  exit 1
+fi
+mkdir -p "$root/etc/systemd/system" "$root/usr/local/sbin"
+
+# An existing file is kept, so that changes survive a reboot.
+if [ ! -e "$root/etc/idle-stop.conf" ]; then
+  cat > "$root/etc/idle-stop.conf" <<'CONF'
+# Minutes without activity before the machine powers off.
+IDLE_MINUTES=60
+# 1-minute load above this counts as activity.
+LOAD_THRESHOLD=0.8
+# CPU seconds one agent and its children must use between two checks. An idle agent TUI uses less.
+AGENT_MIN_CPU_SECONDS=15
+# Bytes one ssh connection must move between two checks. Keepalives move less. Typing always counts.
+SSH_MIN_BYTES=16384
+CONF
+fi
+
+cat > "$root/usr/local/sbin/idle-stop" <<'CHECK'
+#!/bin/bash
+# One idle check. A signal that cannot be read counts as idle.
+set -u
+export LC_ALL=C
+root=${IDLE_ROOT:-}
+state=$root/run/idle-stop
+ss_cmd=${SS:-ss}
+ps_cmd=${PS_CMD:-ps}
+journal_cmd=${JOURNALCTL:-journalctl}
+poweroff_cmd=${POWEROFF:-systemctl poweroff}
+
+setting() { # name default pattern
+  local v
+  v=$(sed -n "s/^$1=\([^#[:space:]]*\).*/\1/p" "$root/etc/idle-stop.conf" 2>/dev/null | tail -n 1)
+  [[ $v =~ $3 ]] && echo "$v" || echo "$2"
+}
+idle_minutes=$(setting IDLE_MINUTES 60 '^[1-9][0-9]{0,5}$')
+load_threshold=$(setting LOAD_THRESHOLD 0.8 '^[0-9]+(\.[0-9]+)?$')
+agent_cpu=$(setting AGENT_MIN_CPU_SECONDS 15 '^[0-9]{1,6}$')
+ssh_bytes=$(setting SSH_MIN_BYTES 16384 '^[0-9]{1,12}$')
+
+read -r up _ 2>/dev/null < "$root/proc/uptime" || { echo "idle-stop: error: cannot read uptime"; exit 1; }
+up=${up%.*}
+[[ $up =~ ^[0-9]+$ ]] || { echo "idle-stop: error: bad uptime"; exit 1; }
+now=${NOW:-$(date +%s)}
+mkdir -p "$state" 2>/dev/null
+prev=$(cat "$state/checked" 2>/dev/null)
+[[ $prev =~ ^[0-9]+$ ]] && ((prev <= now)) || prev=$((now > up ? now - up : 0))
+
+reasons=()
+
+# An agent is a process whose program or script has one of these names, together with its children.
+is_agent() { # pid
+  local args a i
+  mapfile -d '' -t args 2>/dev/null < "$root/proc/$1/cmdline" || return 1
+  for i in 0 1 2; do
+    a=${args[i]:-}
+    case ${a##*/} in
+      claude | claude.exe | codex | codex.js | agy | miniplayer | miniplayer.js) return 0 ;;
+      lmctl) [[ " ${args[*]:i+1} " == *" worker "* ]] && return 0 ;;
+    esac
+    [[ $a == *lmctl*-worker.?js || $a == *lmctl*-worker.js ]] && return 0
+  done
+  return 1
+}
+
+check_agents() {
+  local dir pid line f hz p top key delta
+  local -A parent ticks start agent old used
+  hz=$(getconf CLK_TCK 2>/dev/null) || hz=100
+  for dir in "$root"/proc/[0-9]*; do
+    pid=${dir##*/}
+    read -r line 2>/dev/null < "$dir/stat" || continue
+    read -r -a f <<< "${line##*) }"
+    [ "${#f[@]}" -ge 20 ] || continue
+    parent[$pid]=${f[1]}
+    ticks[$pid]=$((f[11] + f[12] + f[13] + f[14]))
+    start[$pid]=${f[19]}
+    is_agent "$pid" && agent[$pid]=1
+  done
+  while read -r key delta; do
+    [ -n "$key" ] && old[$key]=$delta
+  done 2>/dev/null < "$state/cpu"
+  : 2>/dev/null > "$state/cpu"
+  for pid in "${!ticks[@]}"; do
+    top='' p=$pid
+    for _ in {1..40}; do
+      [ -n "${parent[$p]:-}" ] || break
+      [ -n "${agent[$p]:-}" ] && top=$p
+      p=${parent[$p]}
+    done
+    [ -n "$top" ] || continue
+    key=$pid:${start[$pid]}
+    echo "$key ${ticks[$pid]}" 2>/dev/null >> "$state/cpu"
+    delta=$((ticks[$pid] - ${old[$key]:-0}))
+    used[$top]=$((${used[$top]:-0} + delta))
+  done
+  for top in "${!used[@]}"; do
+    if ((used[$top] > 0 && used[$top] >= agent_cpu * hz)); then
+      reasons+=("agent:pid=$top,cpu=$((used[$top] / hz))s")
+      return
+    fi
+  done
+}
+
+# ssh: typing on a terminal, a new login, or enough bytes on a logged-in connection.
+check_ssh() {
+  local sessions pid what rest line conn='' counted=0 total key value n tty atime
+  local -A old
+  sessions=$(timeout 20 "$ps_cmd" -eo pid=,args= 2>/dev/null |
+    awk '($2 == "sshd:" || $2 == "sshd-session:") && $3 ~ /@/ { print $1, $3 }')
+
+  while read -r pid what; do
+    [[ $what == *@pts/* ]] || continue
+    tty=$root/dev/${what#*@}
+    tty=${tty%%,*}
+    atime=$(stat -c %X "$tty" 2>/dev/null) || continue
+    if ((atime > prev)); then
+      reasons+=("ssh:input")
+      break
+    fi
+  done <<< "$sessions"
+
+  if timeout 20 "$journal_cmd" -b -q --no-pager -t sshd -t sshd-session --since "@$prev" 2>/dev/null |
+    grep -q 'Accepted '; then
+    reasons+=("ssh:login")
+  fi
+
+  while read -r key value; do
+    [ -n "$key" ] && old[$key]=$value
+  done 2>/dev/null < "$state/ssh"
+  : 2>/dev/null > "$state/ssh"
+  # ss prints a line with the addresses and processes, then an indented line with the counters.
+  while IFS= read -r line; do
+    if [[ $line != [[:space:]]* ]]; then
+      read -r _ _ rest <<< "$line"
+      read -r conn value _ <<< "$rest"
+      conn="$conn,$value"
+      counted=0
+      while read -r pid _; do
+        [ -n "$pid" ] && [[ $line == *"pid=$pid,"* ]] && counted=1
+      done <<< "$sessions"
+      continue
+    fi
+    ((counted)) || continue
+    total=0
+    for n in bytes_acked bytes_received; do
+      [[ $line =~ $n:([0-9]+) ]] && total=$((total + BASH_REMATCH[1]))
+    done
+    echo "$conn $total" 2>/dev/null >> "$state/ssh"
+    if ((total - ${old[$conn]:-0} > ssh_bytes)); then
+      reasons+=("ssh:bytes=$((total - ${old[$conn]:-0}))")
+    fi
+  done < <(timeout 20 "$ss_cmd" -Htinp state established '( sport = :22 )' 2>/dev/null)
+}
+
+check_load() {
+  local load
+  read -r load _ 2>/dev/null < "$root/proc/loadavg" || return
+  [[ $load =~ ^[0-9]+(\.[0-9]+)?$ ]] || return
+  awk -v a="$load" -v b="$load_threshold" 'BEGIN { exit !(a > b) }' && reasons+=("load:$load")
+}
+
+check_agents
+check_ssh
+check_load
+echo "$now" 2>/dev/null > "$state/checked"
+
+# Times are uptime seconds, so a clock change does not matter. No record means idle since boot.
+last=$(cat "$state/active" 2>/dev/null)
+[[ $last =~ ^[0-9]+$ ]] && ((last <= up)) || last=0
+if ((${#reasons[@]})); then
+  last=$up
+  echo "$up" 2>/dev/null > "$state/active"
+fi
+idle=$((up - last))
+
+awake=''
+read -r awake _ 2>/dev/null < "$root/run/keep-awake"
+[[ $awake =~ ^[0-9]{1,12}$ ]] || awake=0
+
+summary="idle=$((idle / 60))m limit=${idle_minutes}m"
+if ((${#reasons[@]})); then
+  echo "idle-stop: stay: active (${reasons[*]}) $summary"
+elif ((10#$awake > now)); then
+  echo "idle-stop: stay: keep-awake until $awake $summary"
+elif ((idle < idle_minutes * 60)); then
+  echo "idle-stop: stay: idle below limit $summary"
+else
+  echo "idle-stop: poweroff: $summary"
+  $poweroff_cmd || { echo "idle-stop: error: poweroff failed"; exit 1; }
+fi
+CHECK
+
+cat > "$root/usr/local/sbin/idle-stop-guard" <<'GUARD'
+#!/bin/bash
+# Runs the check. If the check keeps failing for IDLE_MINUTES, the machine still powers off.
+set -u
+root=${IDLE_ROOT:-}
+failures=$root/run/idle-stop.failures
+if timeout 120 "$root/usr/local/sbin/idle-stop"; then
+  rm -f "$failures"
+  exit 0
+fi
+minutes=$(sed -n 's/^IDLE_MINUTES=\([1-9][0-9]*\).*/\1/p' "$root/etc/idle-stop.conf" 2>/dev/null | tail -n 1)
+limit=$(((${minutes:-60} + 4) / 5))
+if echo x 2>/dev/null >> "$failures"; then
+  count=$(wc -l < "$failures")
+else
+  count=$limit
+fi
+awake=''
+read -r awake _ 2>/dev/null < "$root/run/keep-awake"
+[[ $awake =~ ^[0-9]{1,12}$ ]] || awake=0
+if ((count >= limit && 10#$awake <= $(date +%s))); then
+  echo "idle-stop: poweroff: the check failed $count times"
+  ${POWEROFF:-systemctl poweroff}
+else
+  echo "idle-stop: stay: the check failed, $count of $limit"
+fi
+GUARD
+chmod 755 "$root/usr/local/sbin/idle-stop" "$root/usr/local/sbin/idle-stop-guard"
+
+cat > "$root/etc/systemd/system/idle-stop.service" <<'UNIT'
+[Unit]
+Description=Power off when idle
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/idle-stop-guard
+TimeoutStartSec=300
+UNIT
+cat > "$root/etc/systemd/system/idle-stop.timer" <<'UNIT'
+[Unit]
+Description=Check for idleness every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+"$systemctl" daemon-reload
+"$systemctl" enable --now idle-stop.timer
+echo "idle-stop installed"
