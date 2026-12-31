@@ -248,6 +248,16 @@ func Register(reg *lmcode.Registry, h *Host) error {
 	}); err != nil {
 		return err
 	}
+	if err := mPreview("Gcp", "compute_create_agent_vm", []string{"string", "string", "string", "string", "int", "string", "string", "string", "string", "string", "string", "string"}, "ComputeInstance", func(self any, a []lmcode.Value) (lmcode.Value, error) {
+		return lmcode.Obj("ComputeInstance", self.(*Host).ComputeCreateAgentVM(a[0].Str, a[1].Str, a[2].Str, a[3].Str, a[4].Int, a[5].Str, a[6].Str, a[7].Str, a[8].Str, a[9].Str, a[10].Str, a[11].Str)), nil
+	}); err != nil {
+		return err
+	}
+	if err := m("Gcp", "compute_agent_vm_action", []string{"string", "string", "string"}, "bool", func(self any, a []lmcode.Value) (lmcode.Value, error) {
+		return lmcode.Bool(self.(*Host).ComputeAgentVMAction(a[0].Str, a[1].Str, a[2].Str)), nil
+	}); err != nil {
+		return err
+	}
 	if err := m("Gcp", "compute_set_instance_labels", []string{"string", "string", "StrMap"}, "bool", func(self any, a []lmcode.Value) (lmcode.Value, error) {
 		return lmcode.Bool(self.(*Host).ComputeSetInstanceLabels(a[0].Str, a[1].Str, extractStrMap(a[2]))), nil
 	}); err != nil {

@@ -32,29 +32,56 @@ var spotHourlyUSD = map[string]float64{
 }
 
 func (h *Host) ComputeCreateSpotVM(zone, name, machineType, image string, diskGB int64, sshUser, sshPublicKey, startupScript string) *ComputeInstance {
+	return h.createRetainedVM(zone, name, machineType, image, diskGB, sshUser, sshPublicKey, startupScript, "spot", "default", "", nil, false)
+}
+
+func (h *Host) createRetainedVM(zone, name, machineType, image string, diskGB int64, sshUser, sshPublicKey, startupScript, kind, network, subnet string, labels map[string]string, recipe bool) *ComputeInstance {
 	if zone == "" {
 		zone = h.zone
 	}
-	if err := validateSpotVM(zone, name, machineType, image, diskGB, sshUser, sshPublicKey, startupScript); err != nil {
+	what := "Spot VM"
+	if kind == "normal" {
+		what = "VM"
+	}
+	if err := validateRetainedVM(what, zone, name, machineType, image, diskGB, sshUser, sshPublicKey, startupScript); err != nil {
 		h.fail(err)
 		return failedComputeInstance(zone, name)
 	}
 	if existing := h.existingComputeInstance(zone, name); existing != nil {
-		return existing
+		return h.checkAgentVMCreate(existing, recipe)
 	}
-	if err := h.ledger.ChargeSpotVM(machineType, name, spotHourlyUSD[machineType], diskGB); err != nil {
+	var subnetPath string
+	if recipe {
+		var err error
+		if subnetPath, err = h.agentVMNetwork(zone, network, subnet); err != nil {
+			h.fail(err)
+			return failedComputeInstance(zone, name)
+		}
+	}
+	scheduling := &compute.Scheduling{
+		ProvisioningModel: "SPOT", InstanceTerminationAction: "STOP",
+		AutomaticRestart: new(false), OnHostMaintenance: "TERMINATE",
+	}
+	charge := h.ledger.ChargeSpotVM
+	hourly := spotHourlyUSD[machineType]
+	if kind == "normal" {
+		scheduling = &compute.Scheduling{ProvisioningModel: "STANDARD"}
+		charge, hourly = h.ledger.ChargeStandardVM, standardHourlyUSD[machineType]
+	}
+	if err := charge(machineType, name, hourly, diskGB); err != nil {
 		h.fail(err)
 		return failedComputeInstance(zone, name)
 	}
-
+	labels = h.ledger.EnrichLabels(labels, h.createdAt())
+	labels[safety.KeepLabelKey] = "true"
+	if recipe {
+		labels[agentVMLabelKey] = agentVMLabelValue
+	}
 	req := &compute.Instance{
 		Name:        name,
 		MachineType: "zones/" + zone + "/machineTypes/" + machineType,
-		Labels:      h.ledger.EnrichLabels(map[string]string{safety.KeepLabelKey: "true"}, h.createdAt()),
-		Scheduling: &compute.Scheduling{
-			ProvisioningModel: "SPOT", InstanceTerminationAction: "STOP",
-			AutomaticRestart: new(false), OnHostMaintenance: "TERMINATE",
-		},
+		Labels:      labels,
+		Scheduling:  scheduling,
 		Disks: []*compute.AttachedDisk{{
 			Boot: true, AutoDelete: true, Type: "PERSISTENT",
 			InitializeParams: &compute.AttachedDiskInitializeParams{
@@ -62,7 +89,8 @@ func (h *Host) ComputeCreateSpotVM(zone, name, machineType, image string, diskGB
 			},
 		}},
 		NetworkInterfaces: []*compute.NetworkInterface{{
-			Network:       "global/networks/default",
+			Network:       "global/networks/" + network,
+			Subnetwork:    subnetPath,
 			AccessConfigs: []*compute.AccessConfig{{Name: "External NAT", Type: "ONE_TO_ONE_NAT"}},
 		}},
 		// An empty explicit list prevents attaching the default service account.
@@ -78,34 +106,41 @@ func (h *Host) ComputeCreateSpotVM(zone, name, machineType, image string, diskGB
 			{Key: "enable-oslogin", Value: new("false")},
 		}},
 	}
-	return h.insertComputeInstance(zone, req)
+	vm := h.insertComputeInstance(zone, req)
+	if vm.StatusVal == "NOT_FOUND" {
+		// The create succeeded and only the read after it failed.
+		h.fail(fmt.Errorf("%s %q was created, but its state is unknown because it could not be read; check with --action status in the same project and zone: %s", what, name, h.LastError()))
+		return failedComputeInstance(zone, name)
+	}
+	return h.checkAgentVMCreate(vm, recipe)
 }
 
-func validateSpotVM(zone, name, machineType, image string, diskGB int64, sshUser, sshPublicKey, startupScript string) error {
+// what names the VM in messages: "Spot VM", or "VM" for a normal one.
+func validateRetainedVM(what, zone, name, machineType, image string, diskGB int64, sshUser, sshPublicKey, startupScript string) error {
 	switch {
 	case !spotName.MatchString(name):
-		return fmt.Errorf("Spot VM name must be a valid Compute Engine name starting with lmgcp-")
+		return fmt.Errorf("%s name must be a valid Compute Engine name starting with lmgcp-", what)
 	case !spotZone.MatchString(zone):
-		return fmt.Errorf("Spot VM zone must be a Compute Engine zone name")
+		return fmt.Errorf("%s zone must be a Compute Engine zone name", what)
 	case spotHourlyUSD[machineType] == 0:
-		return fmt.Errorf("Spot VM machine type must be e2-medium, e2-standard-2, or e2-standard-4")
+		return fmt.Errorf("%s machine type must be e2-medium, e2-standard-2, or e2-standard-4", what)
 	case !spotImage.MatchString(image):
-		return fmt.Errorf("Spot VM image must be a projects/.../global/images/ image or family reference")
+		return fmt.Errorf("%s image must be a projects/.../global/images/ image or family reference", what)
 	case diskGB < 10 || diskGB > 100:
-		return fmt.Errorf("Spot VM disk size must be 10 to 100 GB")
+		return fmt.Errorf("%s disk size must be 10 to 100 GB", what)
 	case !spotSSHUser.MatchString(sshUser):
-		return fmt.Errorf("Spot VM SSH user must be a Unix username")
+		return fmt.Errorf("%s SSH user must be a Unix username", what)
 	case strings.TrimSpace(sshPublicKey) != sshPublicKey || strings.ContainsAny(sshPublicKey, "\r\n\x00"):
-		return fmt.Errorf("Spot VM SSH public key must be one line without surrounding whitespace")
+		return fmt.Errorf("%s SSH public key must be one line without surrounding whitespace", what)
 	case len(startupScript) > 256*1024:
-		return fmt.Errorf("Spot VM startup script exceeds 256 KiB")
+		return fmt.Errorf("%s startup script exceeds 256 KiB", what)
 	case safety.RedactSecrets(startupScript) != startupScript || spotSecretToken.MatchString(startupScript) || spotLiteralSecret(startupScript):
-		return fmt.Errorf("Spot VM startup script contains a recognized secret")
+		return fmt.Errorf("%s startup script contains a recognized secret", what)
 	}
 	fields := strings.Fields(sshPublicKey)
 	key, _, options, rest, err := ssh.ParseAuthorizedKey([]byte(sshPublicKey))
 	if err != nil || len(fields) < 2 || fields[0] != key.Type() || len(options) != 0 || len(rest) != 0 {
-		return fmt.Errorf("Spot VM SSH public key must be one OpenSSH public key without options")
+		return fmt.Errorf("%s SSH public key must be one OpenSSH public key without options", what)
 	}
 	return nil
 }

@@ -1037,6 +1037,10 @@ func (h *Host) ComputeSetInstanceLabels(zone, name string, labels map[string]str
 		return false
 	}
 	enriched := h.ledger.EnrichLabels(labels, h.createdAt())
+	delete(enriched, agentVMLabelKey)
+	if inst.Labels[agentVMLabelKey] == agentVMLabelValue {
+		enriched[agentVMLabelKey] = agentVMLabelValue
+	}
 	delete(enriched, safety.KeepLabelKey)
 	if inst.Labels[safety.KeepLabelKey] == "true" {
 		enriched[safety.KeepLabelKey] = "true"

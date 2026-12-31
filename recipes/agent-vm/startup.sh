@@ -28,6 +28,31 @@ SSH_MIN_BYTES=16384
 CONF
 fi
 
+cat > "$root/usr/local/sbin/idle-stop-terminals" <<'TERMINALS'
+# The PTY pool includes browser and tmux windows without sshd or a login record.
+scan_terminals() {
+  local tty name
+  terminals=()
+  for tty in "$root"/dev/pts/[0-9]*; do remember_terminal "$tty"; done
+  while read -r name; do
+    [[ $name =~ ^(tty[[:alnum:]]+|hvc[0-9]+)$ ]] && remember_terminal "$root/dev/$name"
+  done < <(timeout 20 "${PS_CMD:-ps}" -eo tty= 2>/dev/null | sort -u)
+}
+remember_terminal() {
+  local tty=$1
+  if [ -c "$tty" ] || { [ -n "$root" ] && [ -f "$tty" ]; }; then
+    terminals+=("$tty")
+  fi
+}
+warn_terminals() {
+  local tty
+  for tty in "${terminals[@]}"; do
+    printf '\r\n%s\r\n' "$1" |
+      timeout 1 dd of="$tty" conv=notrunc oflag=nonblock status=none 2>/dev/null || true
+  done
+}
+TERMINALS
+
 cat > "$root/usr/local/sbin/idle-stop" <<'CHECK'
 #!/bin/bash
 # One idle check. A signal that cannot be read counts as idle.
@@ -37,6 +62,7 @@ root=${IDLE_ROOT:-}
 state=$root/run/idle-stop
 ss_cmd=${SS:-ss}
 ps_cmd=${PS_CMD:-ps}
+stat_cmd=${STAT_CMD:-stat}
 journal_cmd=${JOURNALCTL:-journalctl}
 poweroff_cmd=${POWEROFF:-systemctl poweroff}
 
@@ -114,23 +140,32 @@ check_agents() {
   done
 }
 
-# ssh: typing on a terminal, a new login, or enough bytes on a logged-in connection.
+# Do not read the devices: their access time records input reads, while a TUI redraw changes mtime.
+# Opening a terminal is not typing. A new terminal gets its access time and its change time together,
+# and only a program that reads input moves the access time on: a terminal nobody typed in has the two
+# equal, also a console at boot or a terminal number that is used again. The kernel keeps these times
+# to 8 seconds, so a key in the first seconds after opening can be missed, and so is a line that no
+# program has read yet. Input that a program sends without a person cannot be told from typing.
+source "$root/usr/local/sbin/idle-stop-terminals"
+check_terminals() {
+  local tty atime ctime
+  scan_terminals
+  for tty in "${terminals[@]}"; do
+    read -r atime ctime < <(timeout 20 "$stat_cmd" -c '%X %Z' -- "$tty" 2>/dev/null) || continue
+    [[ $atime =~ ^[0-9]+$ && $ctime =~ ^[0-9]+$ ]] || continue
+    if ((atime > ctime && atime > prev && atime <= now)); then
+      reasons+=("tty:input")
+      break
+    fi
+  done
+}
+
+# ssh: a new login, or enough bytes on a logged-in connection.
 check_ssh() {
-  local sessions pid what rest line conn='' counted=0 total key value n tty atime
+  local sessions pid rest line conn='' counted=0 total key value n
   local -A old
   sessions=$(timeout 20 "$ps_cmd" -eo pid=,args= 2>/dev/null |
     awk '($2 == "sshd:" || $2 == "sshd-session:") && $3 ~ /@/ { print $1, $3 }')
-
-  while read -r pid what; do
-    [[ $what == *@pts/* ]] || continue
-    tty=$root/dev/${what#*@}
-    tty=${tty%%,*}
-    atime=$(stat -c %X "$tty" 2>/dev/null) || continue
-    if ((atime > prev)); then
-      reasons+=("ssh:input")
-      break
-    fi
-  done <<< "$sessions"
 
   if timeout 20 "$journal_cmd" -b -q --no-pager -t sshd -t sshd-session --since "@$prev" 2>/dev/null |
     grep -q 'Accepted '; then
@@ -173,6 +208,7 @@ check_load() {
 }
 
 check_agents
+check_terminals
 check_ssh
 check_load
 echo "$now" 2>/dev/null > "$state/checked"
@@ -183,6 +219,7 @@ last=$(cat "$state/active" 2>/dev/null)
 if ((${#reasons[@]})); then
   last=$up
   echo "$up" 2>/dev/null > "$state/active"
+  rm -f "$state/warned" 2>/dev/null
 fi
 idle=$((up - last))
 
@@ -190,13 +227,24 @@ awake=''
 read -r awake _ 2>/dev/null < "$root/run/keep-awake"
 [[ $awake =~ ^[0-9]{1,12}$ ]] || awake=0
 
+# Terminals are warned one check before the stop. With a limit shorter than a check, the warning
+# waits for the last fifth of the limit, so it never comes at once and the stop is one check later.
+limit=$((idle_minutes * 60))
+lead=300
+((limit < 300)) && lead=$((limit / 5))
 summary="idle=$((idle / 60))m limit=${idle_minutes}m"
+warned=$(cat "$state/warned" 2>/dev/null)
+[[ $warned =~ ^[0-9]+$ ]] && ((warned <= up && warned >= last)) || warned=''
 if ((${#reasons[@]})); then
   echo "idle-stop: stay: active (${reasons[*]}) $summary"
 elif ((10#$awake > now)); then
+  rm -f "$state/warned" 2>/dev/null
   echo "idle-stop: stay: keep-awake until $awake $summary"
-elif ((idle < idle_minutes * 60)); then
-  echo "idle-stop: stay: idle below limit $summary"
+elif ((${#terminals[@]} && idle >= limit - lead)) && [ -z "$warned" ] && echo "$up" 2>/dev/null > "$state/warned"; then
+  warn_terminals 'Idle shutdown within 5 minutes. Type in your terminal to keep the VM running.'
+  echo "idle-stop: stay: warned terminals $summary"
+elif ((idle < limit)) || { [ -n "$warned" ] && ((up - warned < lead)); }; then
+  echo "idle-stop: stay: idle below limit or within warning period $summary"
 else
   echo "idle-stop: poweroff: $summary"
   $poweroff_cmd || { echo "idle-stop: error: poweroff failed"; exit 1; }
@@ -223,6 +271,11 @@ fi
 awake=''
 read -r awake _ 2>/dev/null < "$root/run/keep-awake"
 [[ $awake =~ ^[0-9]{1,12}$ ]] || awake=0
+if ((count == limit - 1 && 10#$awake <= $(date +%s))) && [ -r "$root/usr/local/sbin/idle-stop-terminals" ]; then
+  source "$root/usr/local/sbin/idle-stop-terminals"
+  scan_terminals
+  warn_terminals 'Shutdown in 5 minutes: the idle check is unavailable. Save your work now.'
+fi
 if ((count >= limit && 10#$awake <= $(date +%s))); then
   echo "idle-stop: poweroff: the check failed $count times"
   ${POWEROFF:-systemctl poweroff}

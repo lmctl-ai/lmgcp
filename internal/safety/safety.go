@@ -309,15 +309,27 @@ func (l *RunLedger) ChargeResource(kind, subtype, name string, requests int64) e
 // ChargeSpotVM estimates five minutes of compute and boot disk for the run cap.
 // The recurring estimates are reported separately because the VM is retained.
 func (l *RunLedger) ChargeSpotVM(machineType, name string, hourlyUSD float64, diskGB int64) error {
+	return l.chargeRetainedVM("compute_spot_vm", machineType, name, hourlyUSD, diskGB)
+}
+
+func (l *RunLedger) ChargeStandardVM(machineType, name string, hourlyUSD float64, diskGB int64) error {
+	return l.chargeRetainedVM("compute_standard_vm", machineType, name, hourlyUSD, diskGB)
+}
+
+func (l *RunLedger) chargeRetainedVM(kind, machineType, name string, hourlyUSD float64, diskGB int64) error {
 	const minutes = 5
 	const hoursPerMonth = 730
 	diskMonthlyUSD := 0.10 * float64(diskGB)
-	return l.charge(CostItem{
-		Kind: "compute_spot_vm", Subtype: machineType, Name: name, UnitPriceUSD: hourlyUSD,
+	item := CostItem{
+		Kind: kind, Subtype: machineType, Name: name, UnitPriceUSD: hourlyUSD,
 		MinutesAlive: minutes, Requests: 1,
-		CostUSD:       round6((hourlyUSD + diskMonthlyUSD/hoursPerMonth) * minutes / 60),
-		SpotHourlyUSD: hourlyUSD, DiskMonthlyUSD: diskMonthlyUSD,
-	})
+		CostUSD:        round6((hourlyUSD + diskMonthlyUSD/hoursPerMonth) * minutes / 60),
+		DiskMonthlyUSD: diskMonthlyUSD,
+	}
+	if kind == "compute_spot_vm" {
+		item.SpotHourlyUSD = hourlyUSD
+	}
+	return l.charge(item)
 }
 
 func (l *RunLedger) charge(item CostItem) error {
@@ -358,6 +370,9 @@ func (l *RunLedger) FormatCostReport() string {
 		if item.Kind == "compute_spot_vm" {
 			report += fmt.Sprintf("\n%s recurring estimate (us-central1): Spot $%.4f/hour, pd-balanced disk $%.2f/month",
 				item.Name, item.SpotHourlyUSD, item.DiskMonthlyUSD)
+		} else if item.Kind == "compute_standard_vm" {
+			report += fmt.Sprintf("\n%s recurring estimate (us-central1): standard $%.4f/hour, pd-balanced disk $%.2f/month",
+				item.Name, item.UnitPriceUSD, item.DiskMonthlyUSD)
 		}
 	}
 	return report

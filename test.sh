@@ -320,6 +320,10 @@ fi
 # 9. Go unit tests (safety & fake GCP SDK integration)
 go test ./internal/safety ./internal/host >/dev/null || fail "go test failed"
 ok "Go unit tests pass (internal/safety, internal/host)"
+if [ "$uname_s" = "Linux" ]; then
+  bash recipes/agent-vm/test-idle.sh || fail "agent VM idle check tests failed"
+  ok "agent VM idle check tests pass"
+fi
 
 # 10. Verify all examples compile and run
 shopt -s nullglob

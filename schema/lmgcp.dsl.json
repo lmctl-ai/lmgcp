@@ -638,6 +638,35 @@
             "returns": "int"
           }
         ],
+        "compute_agent_vm_action": [
+          {
+            "params": [
+              "string",
+              "string",
+              "string"
+            ],
+            "returns": "bool"
+          }
+        ],
+        "compute_create_agent_vm": [
+          {
+            "params": [
+              "string",
+              "string",
+              "string",
+              "string",
+              "int",
+              "string",
+              "string",
+              "string",
+              "string",
+              "string",
+              "string",
+              "string"
+            ],
+            "returns": "ComputeInstance"
+          }
+        ],
         "compute_create_instance": [
           {
             "params": [
