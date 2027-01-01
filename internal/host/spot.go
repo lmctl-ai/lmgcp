@@ -50,6 +50,8 @@ func (h *Host) createRetainedVM(zone, name, machineType, image string, diskGB in
 	if existing := h.existingComputeInstance(zone, name); existing != nil {
 		return h.checkAgentVMCreate(existing, recipe)
 	}
+	// Any process on the VM can read its metadata: store the key without its comment, which often names a person and a computer.
+	sshPublicKey = strings.Join(strings.Fields(sshPublicKey)[:2], " ")
 	var subnetPath string
 	if recipe {
 		var err error

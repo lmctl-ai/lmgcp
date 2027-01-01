@@ -98,7 +98,7 @@ func TestSpotVMRequest(t *testing.T) {
 	}
 	key := spotTestPublicKey(t)
 	const startup = "#!/bin/sh\necho ready\n"
-	vm := h.ComputeCreateSpotVM(testSpotZone, testSpotName, "e2-standard-4", testSpotImage, 42, "worker", key, startup)
+	vm := h.ComputeCreateSpotVM(testSpotZone, testSpotName, "e2-standard-4", testSpotImage, 42, "worker", key+" operator@workstation", startup) // the comment must not reach the VM
 	if h.LastError() != "" || vm.StatusVal != "RUNNING" || vm.ProvisioningModelVal != "SPOT" || vm.ExternalIPVal == "" || vm.DiskGBVal != 42 {
 		t.Fatalf("unexpected VM snapshot: %#v, error: %s", vm, h.LastError())
 	}
