@@ -100,6 +100,7 @@ else
 fi
 echo "UNTESTED here: macos-arm64, macos-x64 and windows-x64 were not run"
 
+python3 -I scripts/pack-archives.py "$dist"
 (cd "$dist" && sha256sum lmgcp-* > SHA256SUMS)
 printf '%s\n' "$notes" > "$out/notes.md"
 ls -l "$dist"

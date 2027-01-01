@@ -42,6 +42,8 @@ The repository is public and its CI stays switched on (owner, 2026-12-31). `.git
 - `gh workflow run ci --ref vX.Y.Z` releases exactly that tag's version. A tag push alone starts nothing, and a dispatch on a branch releases nothing.
 - A full run takes close to two hours. A newer push to `main` cancels the one in progress.
 
+Each program is also released packed (`scripts/pack-archives.py`): `lmgcp-<system>.tar.gz` holding `lmgcp`, and `lmgcp-windows-x64.zip` holding `lmgcp.exe`, listed in `SHA256SUMS`. Installers that take archives only, such as `lmctl install`, use these; the bare files stay for everybody else.
+
 After a release, check as a user: download into an empty directory, `sha256sum -c SHA256SUMS`, `--version`, `gcp describe compute instances.insert`, and a `gcp --dry-run call`.
 
 ### `scripts/release-local.sh`: for testing, and for an emergency
