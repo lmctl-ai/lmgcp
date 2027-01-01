@@ -16,20 +16,26 @@ FIXED = 315532800  # 1980-01-01, the earliest time a zip can hold
 
 def pack(path: Path) -> Path:
     data = path.read_bytes()
-    if path.suffix == ".exe":
-        out = path.with_suffix(".zip")
-        info = zipfile.ZipInfo("lmgcp.exe", (1980, 1, 1, 0, 0, 0))
-        info.compress_type = zipfile.ZIP_DEFLATED
-        info.external_attr = 0o755 << 16
-        with zipfile.ZipFile(out, "w") as z:
-            z.writestr(info, data, compresslevel=9)
-        return out
-    out = path.with_name(path.name + ".tar.gz")
-    info = tarfile.TarInfo("lmgcp")
-    info.size, info.mode, info.mtime = len(data), 0o755, FIXED
-    with open(out, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=FIXED, filename="") as gz:
-        with tarfile.open(fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as tar:
-            tar.addfile(info, io.BytesIO(data))
+    out = path.with_suffix(".zip") if path.suffix == ".exe" else path.with_name(path.name + ".tar.gz")
+    tmp = out.with_name(f".{out.name}.tmp")
+    try:
+        if path.suffix == ".exe":
+            info = zipfile.ZipInfo("lmgcp.exe", (1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.external_attr = 0o100755 << 16
+            with zipfile.ZipFile(tmp, "w") as z:
+                z.writestr(info, data, compresslevel=9)
+        else:
+            info = tarfile.TarInfo("lmgcp")
+            info.size, info.mode, info.mtime = len(data), 0o755, FIXED
+            with open(tmp, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=FIXED, filename="") as gz:
+                with tarfile.open(fileobj=gz, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+                    tar.addfile(info, io.BytesIO(data))
+        tmp.replace(out)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     return out
 
 
