@@ -100,6 +100,17 @@ new
 proc 100 1 100 lmctl worker
 check 60; expect "lmctl worker stays" stays "agent:"
 new
+proc 100 1 100 node /opt/lmctl/bin/lmctl prompt --queue-worker 7
+check 60; expect "lmctl's run of a queued prompt stays" stays "agent:pid=100,cpu"
+new
+proc 100 1 100 node /opt/node_modules/@x/lmctl/dist/cli/site-prompt-worker.js
+check 60; expect "lmctl's run of a prompt from its site stays" stays "agent:pid=100,cpu"
+new
+proc 100 1 100 node /opt/node_modules/@x/lmctl/dist/cli/session-list-worker.js
+STARTED=3500 proc 101 1 0 node /opt/node_modules/@x/lmctl/dist/cli/site-file-worker.js
+proc 102 1 100 node /opt/lmctl/bin/lmctl site serve
+check 60; expect "lmctl's other helpers are no agents" stops
+new
 proc 100 1 100 node /x/bin/lmctl serve daemon
 check 60; expect "lmctl daemon stops" stops
 new
@@ -353,7 +364,21 @@ proc 100 1 1 codex
 proc 101 100 0 helper
 agent_conn 101 127.0.0.1:40000 127.0.0.1:5000 900000 0
 agent_conn 101 '[::1]:40001' '[::1]:5000' 0 900000
+agent_conn 101 '[::ffff:127.0.0.1]:40002' '[::ffff:127.0.0.1]:5000' 900000 900000
+agent_conn 101 10.0.0.2:40003 10.0.0.2:5000 900000 900000
 check 5; expect "talk inside the machine is not work" stays "below limit"
+new
+proc 100 1 1 miniplayer
+agent_conn 100 10.0.0.2:40000 203.0.113.5:443 1000 1000
+check 5
+: > "$IDLE_ROOT/ss"; agent_conn 100 10.0.0.2:40000 203.0.113.5:443 26000 91000
+check 5; expect "a middle request with a long answer between two checks is work" stays "agent:pid=100,received=90000"
+new
+proc 100 1 1 miniplayer
+agent_conn 100 10.0.0.2:40000 203.0.113.5:443 900000 900000
+check 5
+: > "$IDLE_ROOT/ss"; agent_conn 100 10.0.0.2:40000 203.0.113.5:443 40000 500
+check 5; expect "a new connection with the addresses of an old one counts from zero" stays "agent:pid=100,sent=40000"
 new
 proc 100 1 1 claude
 proc 101 100 0 curl

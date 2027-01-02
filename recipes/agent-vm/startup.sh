@@ -25,7 +25,8 @@ LOAD_THRESHOLD=0.8
 # an agent whose turn runs (its display moves while it waits) three or more, a render far more.
 AGENT_MIN_CPU_SECONDS=3
 # Bytes one agent must send on a connection between two checks: a request to a model. Idle agents that ask a
-# server every minute whether there is news send less. An answer that streams in always counts.
+# server every minute whether there is news send less. As many bytes received count too, and so does an answer
+# that streams in: far more received than sent.
 AGENT_MIN_NET_BYTES=32768
 # Bytes one ssh connection must move between two checks. Keepalives move less. Typing always counts.
 SSH_MIN_BYTES=16384
@@ -56,6 +57,7 @@ warn_terminals() {
   done
 }
 # An agent is a process whose program or script has one of these names, together with its children.
+# Of lmctl only what runs a prompt: its other helpers start and compute all day on an idle machine.
 is_agent() { # pid
   local args a i
   mapfile -d '' -t args 2>/dev/null < "$root/proc/$1/cmdline" || return 1
@@ -63,9 +65,9 @@ is_agent() { # pid
     a=${args[i]:-}
     case ${a##*/} in
       claude | claude.exe | codex | codex.js | agy | miniplayer | miniplayer.js) return 0 ;;
-      lmctl) [[ " ${args[*]:i+1} " == *" worker "* ]] && return 0 ;;
+      lmctl) [[ " ${args[*]:i+1} " == *" worker "* || " ${args[*]:i+1} " == *" --queue-worker "* ]] && return 0 ;;
+      site-prompt-worker.js | on-demand-worker.cjs) [[ $a == *lmctl* ]] && return 0 ;;
     esac
-    [[ $a == *lmctl*-worker.?js || $a == *lmctl*-worker.js ]] && return 0
   done
   return 1
 }
@@ -173,7 +175,8 @@ check_agents() {
           read -r _ _ conn value rest <<< "$line"
           mine=''
           # Not a connection inside this machine: an agent talks to its own helpers all the time.
-          if [[ $conn != 127.* && $value != 127.* && $conn != \[::1\]* && $value != \[::1\]* ]]; then
+          if [[ $conn != 127.* && $value != 127.* && $conn != \[::1\]* && $value != \[::1\]* &&
+            $conn != \[::ffff:127.* && $value != \[::ffff:127.* && ${conn%:*} != "${value%:*}" ]]; then
             while [[ $rest =~ pid=([0-9]+),(.*) ]]; do
               [ -n "${top_of[${BASH_REMATCH[1]}]:-}" ] && mine=${top_of[${BASH_REMATCH[1]}]}
               rest=${BASH_REMATCH[2]}
@@ -189,9 +192,11 @@ check_agents() {
         echo "$conn $acked $received" 2>/dev/null >> "$state/net"
         read -r sent got <<< "${oldnet[$conn]:-0 0}"
         sent=$((acked - sent)) got=$((received - got))
+        # Smaller numbers than before: another connection got the same addresses and ports.
+        ((sent >= 0 && got >= 0)) || sent=$acked got=$received
         if [ -z "$busy" ] && ((sent >= agent_net)); then
           busy="agent:pid=$mine,sent=$sent"
-        elif [ -z "$busy" ] && ((got >= 1024 && got >= 4 * sent)); then
+        elif [ -z "$busy" ] && ((got >= agent_net || (got >= 1024 && got >= 4 * sent))); then
           busy="agent:pid=$mine,received=$got"
         fi
       done <<< "$out"
