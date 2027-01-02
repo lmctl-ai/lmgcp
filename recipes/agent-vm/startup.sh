@@ -21,8 +21,13 @@ if [ ! -e "$root/etc/idle-stop.conf" ]; then
 IDLE_MINUTES=60
 # 1-minute load above this counts as activity.
 LOAD_THRESHOLD=0.8
-# CPU seconds one agent and its children must use between two checks. An idle agent TUI uses less.
-AGENT_MIN_CPU_SECONDS=15
+# CPU seconds one agent and its children must use between two checks. An agent at its prompt uses under one,
+# an agent whose turn runs (its display moves while it waits) three or more, a render far more.
+AGENT_MIN_CPU_SECONDS=3
+# Bytes one agent must send on a connection between two checks: a request to a model. Idle agents that ask a
+# server every minute whether there is news send less. As many bytes received count too, and so does an answer
+# that streams in: far more received than sent.
+AGENT_MIN_NET_BYTES=32768
 # Bytes one ssh connection must move between two checks. Keepalives move less. Typing always counts.
 SSH_MIN_BYTES=16384
 CONF
@@ -51,11 +56,26 @@ warn_terminals() {
       timeout 1 dd of="$tty" conv=notrunc oflag=nonblock status=none 2>/dev/null || true
   done
 }
+# An agent is a process whose program or script has one of these names, together with its children.
+# Of lmctl only what runs a prompt: its other helpers start and compute all day on an idle machine.
+is_agent() { # pid
+  local args a i
+  mapfile -d '' -t args 2>/dev/null < "$root/proc/$1/cmdline" || return 1
+  for i in 0 1 2; do
+    a=${args[i]:-}
+    case ${a##*/} in
+      claude | claude.exe | codex | codex.js | agy | miniplayer | miniplayer.js) return 0 ;;
+      lmctl) [[ " ${args[*]:i+1} " == *" worker "* || " ${args[*]:i+1} " == *" --queue-worker "* ]] && return 0 ;;
+      site-prompt-worker.js | on-demand-worker.cjs) [[ $a == *lmctl* ]] && return 0 ;;
+    esac
+  done
+  return 1
+}
 TERMINALS
 
 cat > "$root/usr/local/sbin/idle-stop" <<'CHECK'
 #!/bin/bash
-# One idle check. A signal that cannot be read counts as idle.
+# One idle check. A signal that cannot be read counts as idle, except the connections of a running agent.
 set -u
 export LC_ALL=C
 root=${IDLE_ROOT:-}
@@ -73,12 +93,14 @@ setting() { # name default pattern
 }
 idle_minutes=$(setting IDLE_MINUTES 60 '^[1-9][0-9]{0,5}$')
 load_threshold=$(setting LOAD_THRESHOLD 0.8 '^[0-9]+(\.[0-9]+)?$')
-agent_cpu=$(setting AGENT_MIN_CPU_SECONDS 15 '^[0-9]{1,6}$')
+agent_cpu=$(setting AGENT_MIN_CPU_SECONDS 3 '^[0-9]{1,6}$')
+agent_net=$(setting AGENT_MIN_NET_BYTES 32768 '^[0-9]{1,12}$')
 ssh_bytes=$(setting SSH_MIN_BYTES 16384 '^[0-9]{1,12}$')
 
 read -r up _ 2>/dev/null < "$root/proc/uptime" || { echo "idle-stop: error: cannot read uptime"; exit 1; }
-up=${up%.*}
-[[ $up =~ ^[0-9]+$ ]] || { echo "idle-stop: error: bad uptime"; exit 1; }
+[[ $up =~ ^([0-9]+)(\.([0-9][0-9]))?$ ]] || { echo "idle-stop: error: bad uptime"; exit 1; }
+up=${BASH_REMATCH[1]}
+up_cs=$((10#$up * 100 + 10#${BASH_REMATCH[3]:-0})) # in hundredths of a second, as the start times of programs
 now=${NOW:-$(date +%s)}
 mkdir -p "$state" 2>/dev/null
 prev=$(cat "$state/checked" 2>/dev/null)
@@ -86,24 +108,19 @@ prev=$(cat "$state/checked" 2>/dev/null)
 
 reasons=()
 
-# An agent is a process whose program or script has one of these names, together with its children.
-is_agent() { # pid
-  local args a i
-  mapfile -d '' -t args 2>/dev/null < "$root/proc/$1/cmdline" || return 1
-  for i in 0 1 2; do
-    a=${args[i]:-}
-    case ${a##*/} in
-      claude | claude.exe | codex | codex.js | agy | miniplayer | miniplayer.js) return 0 ;;
-      lmctl) [[ " ${args[*]:i+1} " == *" worker "* ]] && return 0 ;;
-    esac
-    [[ $a == *lmctl*-worker.?js || $a == *lmctl*-worker.js ]] && return 0
-  done
-  return 1
-}
-
+# An agent that works keeps the machine up: its turn runs, or a program it started still works. An agent that
+# sits at its prompt does not. Work is measured, not presence:
+#   cpu      the agent and its children used CPU (a render, a build, a moving display while it waits)
+#   started  a program in the agent's tree began since the last check (a tool call, a one-shot run)
+#   net      the agent sent a request, an answer streams in, or a request is still open (waiting: a model that
+#            thinks in silence), on a connection that is not to this machine
+# Where an open request cannot be told (the other side sent something that is no answer, or the request was
+# small), every sign still counts for the whole idle limit after it.
+# Connections that cannot be read while an agent runs count as work.
 check_agents() {
-  local dir pid line f hz p top key delta
-  local -A parent ticks start agent old used
+  local dir pid line f hz p top key delta prev_up out rest conn value n
+  local acked received sent got open lastsnd lastrcv mine busy='' agents=0
+  local -A parent ticks start agent old used top_of oldnet
   hz=$(getconf CLK_TCK 2>/dev/null) || hz=100
   for dir in "$root"/proc/[0-9]*; do
     pid=${dir##*/}
@@ -119,6 +136,9 @@ check_agents() {
     [ -n "$key" ] && old[$key]=$delta
   done 2>/dev/null < "$state/cpu"
   : 2>/dev/null > "$state/cpu"
+  # Uptime at the last check, in hundredths of a second; without a record, what began after boot is new.
+  prev_up=$(cat "$state/up" 2>/dev/null)
+  [[ $prev_up =~ ^[0-9]+$ ]] && ((prev_up <= up_cs)) || prev_up=0
   for pid in "${!ticks[@]}"; do
     top='' p=$pid
     for _ in {1..40}; do
@@ -127,17 +147,76 @@ check_agents() {
       p=${parent[$p]}
     done
     [ -n "$top" ] || continue
+    top_of[$pid]=$top
+    agents=1
     key=$pid:${start[$pid]}
     echo "$key ${ticks[$pid]}" 2>/dev/null >> "$state/cpu"
     delta=$((ticks[$pid] - ${old[$key]:-0}))
     used[$top]=$((${used[$top]:-0} + delta))
+    if [ -z "$busy" ] && ((start[$pid] * 100 / hz > prev_up)); then
+      busy="agent:pid=$top,started=$pid"
+    fi
   done
   for top in "${!used[@]}"; do
     if ((used[$top] > 0 && used[$top] >= agent_cpu * hz)); then
-      reasons+=("agent:pid=$top,cpu=$((used[$top] / hz))s")
-      return
+      busy="agent:pid=$top,cpu=$((used[$top] / hz))s"
+      break
     fi
   done
+
+  # The connections are read even when work is known already, so that the next check has its numbers.
+  if ((agents)); then
+    while read -r key value n; do
+      [ -n "$key" ] && oldnet[$key]="$value $n"
+    done 2>/dev/null < "$state/net"
+    if out=$(timeout 20 "$ss_cmd" -Htinp state established 2>/dev/null); then
+      : 2>/dev/null > "$state/net"
+      # ss prints a line with the addresses and processes, then an indented line with the counters.
+      while IFS= read -r line; do
+        if [[ $line != [[:space:]]* ]]; then
+          read -r _ _ conn value rest <<< "$line"
+          mine=''
+          # Not a connection inside this machine: an agent talks to its own helpers all the time.
+          if [[ $conn != 127.* && $value != 127.* && $conn != \[::1\]* && $value != \[::1\]* &&
+            $conn != \[::ffff:127.* && $value != \[::ffff:127.* && ${conn%:*} != "${value%:*}" ]]; then
+            while [[ $rest =~ pid=([0-9]+),(.*) ]]; do
+              [ -n "${top_of[${BASH_REMATCH[1]}]:-}" ] && mine=${top_of[${BASH_REMATCH[1]}]}
+              rest=${BASH_REMATCH[2]}
+            done
+          fi
+          conn="$conn,$value"
+          continue
+        fi
+        [ -n "$mine" ] || continue
+        acked=0 received=0 lastsnd=0 lastrcv=0
+        [[ $line =~ bytes_acked:([0-9]+) ]] && acked=${BASH_REMATCH[1]}
+        [[ $line =~ bytes_received:([0-9]+) ]] && received=${BASH_REMATCH[1]}
+        [[ $line =~ lastsnd:([0-9]+) ]] && lastsnd=${BASH_REMATCH[1]}
+        [[ $line =~ lastrcv:([0-9]+) ]] && lastrcv=${BASH_REMATCH[1]}
+        read -r sent got open <<< "${oldnet[$conn]:-0 0 0}"
+        [[ $open == 1 ]] || open=0
+        sent=$((acked - sent)) got=$((received - got))
+        # Smaller numbers than before: another connection got the same addresses and ports.
+        ((sent >= 0 && got >= 0)) || sent=$acked got=$received open=0
+        # A request is open from the check that saw it go out for as long as nothing has come back after the
+        # last thing sent (the times are milliseconds ago). After an answer the last data is one received.
+        ((lastsnd < lastrcv && (open || sent >= agent_net))) && open=1 || open=0
+        echo "$conn $acked $received $open" 2>/dev/null >> "$state/net"
+        if [ -z "$busy" ] && ((sent >= agent_net)); then
+          busy="agent:pid=$mine,sent=$sent"
+        elif [ -z "$busy" ] && ((got >= agent_net || (got >= 1024 && got >= 4 * sent))); then
+          busy="agent:pid=$mine,received=$got"
+        elif [ -z "$busy" ] && ((open)); then
+          busy="agent:pid=$mine,waiting"
+        fi
+      done <<< "$out"
+    elif [ -z "$busy" ]; then
+      busy="agent:connections-unreadable"
+    fi
+  else
+    rm -f "$state/net" 2>/dev/null
+  fi
+  [ -z "$busy" ] || reasons+=("$busy")
 }
 
 # Do not read the devices: their access time records input reads, while a TUI redraw changes mtime.
@@ -212,6 +291,7 @@ check_terminals
 check_ssh
 check_load
 echo "$now" 2>/dev/null > "$state/checked"
+echo "$up_cs" 2>/dev/null > "$state/up"
 
 # Times are uptime seconds, so a clock change does not matter. No record means idle since boot.
 last=$(cat "$state/active" 2>/dev/null)
@@ -253,7 +333,8 @@ CHECK
 
 cat > "$root/usr/local/sbin/idle-stop-guard" <<'GUARD'
 #!/bin/bash
-# Runs the check. If the check keeps failing for IDLE_MINUTES, the machine still powers off.
+# Runs the check. If the check keeps failing for IDLE_MINUTES, the machine still powers off,
+# but not while an agent program runs: nobody can say then whether it works.
 set -u
 root=${IDLE_ROOT:-}
 failures=$root/run/idle-stop.failures
@@ -277,8 +358,20 @@ if ((count == limit - 1 && 10#$awake <= $(date +%s))) && [ -r "$root/usr/local/s
   warn_terminals 'Shutdown in 5 minutes: the idle check is unavailable. Save your work now.'
 fi
 if ((count >= limit && 10#$awake <= $(date +%s))); then
-  echo "idle-stop: poweroff: the check failed $count times"
-  ${POWEROFF:-systemctl poweroff}
+  # Without a check nobody knows whether an agent works: while one runs, or this cannot be seen, stay.
+  agent=unknown
+  if source "$root/usr/local/sbin/idle-stop-terminals" 2>/dev/null && [ -d "$root/proc" ]; then
+    agent=''
+    for dir in "$root"/proc/[0-9]*; do
+      if is_agent "${dir##*/}"; then agent=${dir##*/}; break; fi
+    done
+  fi
+  if [ -n "$agent" ]; then
+    echo "idle-stop: stay: the check failed $count times, agent $agent"
+  else
+    echo "idle-stop: poweroff: the check failed $count times"
+    ${POWEROFF:-systemctl poweroff}
+  fi
 else
   echo "idle-stop: stay: the check failed, $count of $limit"
 fi
