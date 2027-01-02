@@ -12,7 +12,8 @@ fake() { printf '#!/bin/sh\n%s\n' "$2" > "$bin/$1" && chmod +x "$bin/$1"; }
 # shellcheck disable=SC2016 # the fakes expand IDLE_ROOT when they run
 {
 fake systemctl 'exit 0'
-fake ss 'cat "$IDLE_ROOT/ss" 2>/dev/null'
+fake ss '[ ! -e "$IDLE_ROOT/ss-broken" ] || exit 1
+cat "$IDLE_ROOT/ss" 2>/dev/null || true'
 fake ps 'cat "$IDLE_ROOT/ps" 2>/dev/null'
 fake journalctl 'cat "$IDLE_ROOT/journal" 2>/dev/null'
 fake poweroff 'touch "$IDLE_ROOT/off"'
@@ -53,10 +54,10 @@ expect() { # name stays|stops [text in the log]
     failed=1
   fi
 }
-proc() { # pid ppid cpu-seconds args...
+proc() { # pid ppid cpu-seconds args...: a program that runs since boot, or since STARTED seconds after boot
   local d=$IDLE_ROOT/proc/$1
   mkdir -p "$d"
-  echo "$1 (a (b) c) S $2 0 0 0 0 0 0 0 0 0 $(($3 * $(getconf CLK_TCK))) 0 0 0 0 0 0 0 $1 0 0" > "$d/stat"
+  echo "$1 (a (b) c) S $2 0 0 0 0 0 0 0 0 0 $(($3 * $(getconf CLK_TCK))) 0 0 0 0 0 0 0 $((${STARTED:-0} * $(getconf CLK_TCK))) 0 0" > "$d/stat"
   shift 3
   printf '%s\0' "$@" > "$d/cmdline"
 }
@@ -89,7 +90,7 @@ for name in claude codex agy miniplayer; do
   new
   proc 100 1 100 "/usr/bin/$name"
   check 60; expect "busy $name stays" stays "agent:"
-  proc 100 1 105 "/usr/bin/$name"
+  proc 100 1 102 "/usr/bin/$name"
   check 60; expect "idle $name TUI stops" stops
 done
 new
@@ -289,6 +290,87 @@ if ! grep -q 'Shutdown in 5 minutes: the idle check is unavailable' "$IDLE_ROOT/
 fi
 guard
 expect "12 failed checks stop" stops "failed 12 times"
+
+# An agent that works keeps the machine up; one that sits at its prompt does not.
+agent_conn() { # pid local peer bytes-sent bytes-received: one connection of that process
+  printf '0 0 %s %s users:(("node",pid=%s,fd=20))\n\t cubic bytes_acked:%s bytes_received:%s lastsnd:1 lastrcv:1\n' \
+    "$2" "$3" "$1" "$4" "$5" >> "$IDLE_ROOT/ss"
+}
+new
+proc 100 1 1 claude
+check 5; expect "an agent at its prompt since boot is idle" stays "below limit"
+proc 100 1 5 claude
+check 5; expect "the moving display of a running turn is work" stays "agent:pid=100,cpu=4s"
+proc 100 1 6 claude
+check 5; expect "the display of a prompt is not" stays "below limit"
+check 50; expect "  and 55 minutes after the turn it still runs" stays
+check 5; expect "  and it stops a full hour after the turn" stops
+
+new
+proc 100 1 1 codex
+check 5
+STARTED=400 proc 101 100 0 sleep 7000
+check 5; expect "a program an agent started is work when it begins" stays "agent:pid=100,started=101"
+check 5; expect "  later it counts by what it does, not by being there" stays "below limit"
+new
+STARTED=200 proc 100 1 0 node /x/miniplayer.js run "a one-shot run"
+check 5; expect "an agent that began since the last check is work" stays "agent:pid=100,started=100"
+new
+proc 300 1 1 bash
+check 5
+STARTED=400 proc 301 300 0 sleep 7000
+check 5; expect "a program that no agent started is not" stays "below limit"
+
+new
+proc 100 1 1 miniplayer
+agent_conn 100 10.0.0.2:40000 203.0.113.5:443 3000 5000
+check 5; expect "a new connection with a small exchange is not work" stays "below limit"
+: > "$IDLE_ROOT/ss"; agent_conn 100 10.0.0.2:40000 203.0.113.5:443 43000 5100
+check 5; expect "a request that an agent sent is work" stays "agent:pid=100,sent=40000"
+check 5; expect "  the silent wait for its answer moves nothing" stays "below limit"
+: > "$IDLE_ROOT/ss"; agent_conn 100 10.0.0.2:40000 203.0.113.5:443 43100 9100
+check 5; expect "an answer that streams in is work" stays "agent:pid=100,received=4000"
+check 55; expect "  55 minutes later it still runs" stays
+check 5; expect "  and it stops a full hour after the last byte" stops
+new
+proc 100 1 1 codex
+agent_conn 100 10.0.0.2:40000 203.0.113.5:443 1000 1000
+check 5
+for n in 1 2 3; do
+  : > "$IDLE_ROOT/ss"; agent_conn 100 10.0.0.2:40000 203.0.113.5:443 $((1000 + n * 7500)) $((1000 + n * 8500))
+  check 5; expect "an idle agent that asks a server for news every minute is idle ($n)" stays "below limit"
+done
+new
+proc 100 1 1 codex
+proc 101 100 0 helper
+agent_conn 101 127.0.0.1:40000 127.0.0.1:5000 900000 0
+agent_conn 101 '[::1]:40001' '[::1]:5000' 0 900000
+check 5; expect "talk inside the machine is not work" stays "below limit"
+new
+proc 100 1 1 claude
+proc 101 100 0 curl
+agent_conn 101 10.0.0.2:40000 203.0.113.5:443 500 800000
+check 5; expect "a download by a program of an agent is work" stays "agent:pid=100,received=800000"
+new
+proc 300 1 1 other
+agent_conn 300 10.0.0.2:40000 203.0.113.5:443 900000 900000
+check 5; expect "traffic of a program that is no agent is not" stays "below limit"
+new
+proc 100 1 1 agy
+check 5
+touch "$IDLE_ROOT/ss-broken"
+check 5; expect "connections that cannot be read while an agent runs: in use" stays "agent:connections-unreadable"
+new
+touch "$IDLE_ROOT/ss-broken"
+check 60; expect "  without an agent they are not asked for" stops
+new
+sed -i 's/^AGENT_MIN_NET_BYTES=.*/AGENT_MIN_NET_BYTES=2000/; s/^AGENT_MIN_CPU_SECONDS=.*/AGENT_MIN_CPU_SECONDS=20/' "$IDLE_ROOT/etc/idle-stop.conf"
+proc 100 1 1 claude
+agent_conn 100 10.0.0.2:40000 203.0.113.5:443 100 100
+check 5
+proc 100 1 11 claude
+: > "$IDLE_ROOT/ss"; agent_conn 100 10.0.0.2:40000 203.0.113.5:443 2600 2600
+check 5; expect "both marks can be set" stays "agent:pid=100,sent=2500"
 
 [ "$failed" -eq 0 ] && echo "all passed"
 exit "$failed"

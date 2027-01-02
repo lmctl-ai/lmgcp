@@ -21,8 +21,12 @@ if [ ! -e "$root/etc/idle-stop.conf" ]; then
 IDLE_MINUTES=60
 # 1-minute load above this counts as activity.
 LOAD_THRESHOLD=0.8
-# CPU seconds one agent and its children must use between two checks. An idle agent TUI uses less.
-AGENT_MIN_CPU_SECONDS=15
+# CPU seconds one agent and its children must use between two checks. An agent at its prompt uses under one,
+# an agent whose turn runs (its display moves while it waits) three or more, a render far more.
+AGENT_MIN_CPU_SECONDS=3
+# Bytes one agent must send on a connection between two checks: a request to a model. Idle agents that ask a
+# server every minute whether there is news send less. An answer that streams in always counts.
+AGENT_MIN_NET_BYTES=32768
 # Bytes one ssh connection must move between two checks. Keepalives move less. Typing always counts.
 SSH_MIN_BYTES=16384
 CONF
@@ -55,7 +59,7 @@ TERMINALS
 
 cat > "$root/usr/local/sbin/idle-stop" <<'CHECK'
 #!/bin/bash
-# One idle check. A signal that cannot be read counts as idle.
+# One idle check. A signal that cannot be read counts as idle, except the connections of a running agent.
 set -u
 export LC_ALL=C
 root=${IDLE_ROOT:-}
@@ -73,12 +77,14 @@ setting() { # name default pattern
 }
 idle_minutes=$(setting IDLE_MINUTES 60 '^[1-9][0-9]{0,5}$')
 load_threshold=$(setting LOAD_THRESHOLD 0.8 '^[0-9]+(\.[0-9]+)?$')
-agent_cpu=$(setting AGENT_MIN_CPU_SECONDS 15 '^[0-9]{1,6}$')
+agent_cpu=$(setting AGENT_MIN_CPU_SECONDS 3 '^[0-9]{1,6}$')
+agent_net=$(setting AGENT_MIN_NET_BYTES 32768 '^[0-9]{1,12}$')
 ssh_bytes=$(setting SSH_MIN_BYTES 16384 '^[0-9]{1,12}$')
 
 read -r up _ 2>/dev/null < "$root/proc/uptime" || { echo "idle-stop: error: cannot read uptime"; exit 1; }
-up=${up%.*}
-[[ $up =~ ^[0-9]+$ ]] || { echo "idle-stop: error: bad uptime"; exit 1; }
+[[ $up =~ ^([0-9]+)(\.([0-9][0-9]))?$ ]] || { echo "idle-stop: error: bad uptime"; exit 1; }
+up=${BASH_REMATCH[1]}
+up_cs=$((10#$up * 100 + 10#${BASH_REMATCH[3]:-0})) # in hundredths of a second, as the start times of programs
 now=${NOW:-$(date +%s)}
 mkdir -p "$state" 2>/dev/null
 prev=$(cat "$state/checked" 2>/dev/null)
@@ -101,9 +107,17 @@ is_agent() { # pid
   return 1
 }
 
+# An agent that works keeps the machine up: its turn runs, or a program it started still works. An agent that
+# sits at its prompt does not. Work is measured, not presence:
+#   cpu      the agent and its children used CPU (a render, a build, a moving display while it waits)
+#   started  a program in the agent's tree began since the last check (a tool call, a one-shot run)
+#   net      the agent sent a request, or an answer streams in, on a connection that is not to this machine
+# A model that thinks in silence moves nothing, so every sign counts for the whole idle limit after it.
+# Connections that cannot be read while an agent runs count as work.
 check_agents() {
-  local dir pid line f hz p top key delta
-  local -A parent ticks start agent old used
+  local dir pid line f hz p top key delta prev_up out rest conn value n
+  local acked received sent got mine busy='' agents=0
+  local -A parent ticks start agent old used top_of oldnet
   hz=$(getconf CLK_TCK 2>/dev/null) || hz=100
   for dir in "$root"/proc/[0-9]*; do
     pid=${dir##*/}
@@ -119,6 +133,9 @@ check_agents() {
     [ -n "$key" ] && old[$key]=$delta
   done 2>/dev/null < "$state/cpu"
   : 2>/dev/null > "$state/cpu"
+  # Uptime at the last check, in hundredths of a second; without a record, what began after boot is new.
+  prev_up=$(cat "$state/up" 2>/dev/null)
+  [[ $prev_up =~ ^[0-9]+$ ]] && ((prev_up <= up_cs)) || prev_up=0
   for pid in "${!ticks[@]}"; do
     top='' p=$pid
     for _ in {1..40}; do
@@ -127,17 +144,65 @@ check_agents() {
       p=${parent[$p]}
     done
     [ -n "$top" ] || continue
+    top_of[$pid]=$top
+    agents=1
     key=$pid:${start[$pid]}
     echo "$key ${ticks[$pid]}" 2>/dev/null >> "$state/cpu"
     delta=$((ticks[$pid] - ${old[$key]:-0}))
     used[$top]=$((${used[$top]:-0} + delta))
+    if [ -z "$busy" ] && ((start[$pid] * 100 / hz > prev_up)); then
+      busy="agent:pid=$top,started=$pid"
+    fi
   done
   for top in "${!used[@]}"; do
     if ((used[$top] > 0 && used[$top] >= agent_cpu * hz)); then
-      reasons+=("agent:pid=$top,cpu=$((used[$top] / hz))s")
-      return
+      busy="agent:pid=$top,cpu=$((used[$top] / hz))s"
+      break
     fi
   done
+
+  # The connections are read even when work is known already, so that the next check has its numbers.
+  if ((agents)); then
+    while read -r key value n; do
+      [ -n "$key" ] && oldnet[$key]="$value $n"
+    done 2>/dev/null < "$state/net"
+    if out=$(timeout 20 "$ss_cmd" -Htinp state established 2>/dev/null); then
+      : 2>/dev/null > "$state/net"
+      # ss prints a line with the addresses and processes, then an indented line with the counters.
+      while IFS= read -r line; do
+        if [[ $line != [[:space:]]* ]]; then
+          read -r _ _ conn value rest <<< "$line"
+          mine=''
+          # Not a connection inside this machine: an agent talks to its own helpers all the time.
+          if [[ $conn != 127.* && $value != 127.* && $conn != \[::1\]* && $value != \[::1\]* ]]; then
+            while [[ $rest =~ pid=([0-9]+),(.*) ]]; do
+              [ -n "${top_of[${BASH_REMATCH[1]}]:-}" ] && mine=${top_of[${BASH_REMATCH[1]}]}
+              rest=${BASH_REMATCH[2]}
+            done
+          fi
+          conn="$conn,$value"
+          continue
+        fi
+        [ -n "$mine" ] || continue
+        acked=0 received=0
+        [[ $line =~ bytes_acked:([0-9]+) ]] && acked=${BASH_REMATCH[1]}
+        [[ $line =~ bytes_received:([0-9]+) ]] && received=${BASH_REMATCH[1]}
+        echo "$conn $acked $received" 2>/dev/null >> "$state/net"
+        read -r sent got <<< "${oldnet[$conn]:-0 0}"
+        sent=$((acked - sent)) got=$((received - got))
+        if [ -z "$busy" ] && ((sent >= agent_net)); then
+          busy="agent:pid=$mine,sent=$sent"
+        elif [ -z "$busy" ] && ((got >= 1024 && got >= 4 * sent)); then
+          busy="agent:pid=$mine,received=$got"
+        fi
+      done <<< "$out"
+    elif [ -z "$busy" ]; then
+      busy="agent:connections-unreadable"
+    fi
+  else
+    rm -f "$state/net" 2>/dev/null
+  fi
+  [ -z "$busy" ] || reasons+=("$busy")
 }
 
 # Do not read the devices: their access time records input reads, while a TUI redraw changes mtime.
@@ -212,6 +277,7 @@ check_terminals
 check_ssh
 check_load
 echo "$now" 2>/dev/null > "$state/checked"
+echo "$up_cs" 2>/dev/null > "$state/up"
 
 # Times are uptime seconds, so a clock change does not matter. No record means idle since boot.
 last=$(cat "$state/active" 2>/dev/null)
