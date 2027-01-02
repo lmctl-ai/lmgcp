@@ -312,8 +312,10 @@ expect "failed checks stop when no agent runs" stops "failed 14 times"
 
 # An agent that works keeps the machine up; one that sits at its prompt does not.
 agent_conn() { # pid local peer bytes-sent bytes-received: one connection of that process
-  printf '0 0 %s %s users:(("node",pid=%s,fd=20))\n\t cubic bytes_acked:%s bytes_received:%s lastsnd:1 lastrcv:1\n' \
-    "$2" "$3" "$1" "$4" "$5" >> "$IDLE_ROOT/ss"
+  # LAST="ms-since-sent ms-since-received"; without it the last data was received, as after an answer.
+  # shellcheck disable=SC2086  # two words
+  printf '0 0 %s %s users:(("node",pid=%s,fd=20))\n\t cubic bytes_acked:%s bytes_received:%s lastsnd:%s lastrcv:%s\n' \
+    "$2" "$3" "$1" "$4" "$5" ${LAST:-900 700} >> "$IDLE_ROOT/ss"
 }
 new
 proc 100 1 1 claude
@@ -351,6 +353,41 @@ check 5; expect "  the silent wait for its answer moves nothing" stays "below li
 check 5; expect "an answer that streams in is work" stays "agent:pid=100,received=4000"
 check 55; expect "  55 minutes later it still runs" stays
 check 5; expect "  and it stops a full hour after the last byte" stops
+new
+proc 100 1 1 miniplayer
+agent_conn 100 10.0.0.2:40000 203.0.113.5:443 1000 4000
+check 5
+: > "$IDLE_ROOT/ss"; LAST="1000 200000" agent_conn 100 10.0.0.2:40000 203.0.113.5:443 41000 4000
+check 5; expect "a request goes out to a model that thinks in silence" stays "agent:pid=100,sent=40000"
+for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
+  : > "$IDLE_ROOT/ss"; LAST="$((n * 300000)) $((n * 300000 + 200000))" agent_conn 100 10.0.0.2:40000 203.0.113.5:443 41000 4000
+  check 5
+done
+expect "  70 minutes later the open request still keeps the machine on" stays "agent:pid=100,waiting"
+: > "$IDLE_ROOT/ss"; LAST="4500000 1000" agent_conn 100 10.0.0.2:40000 203.0.113.5:443 41000 4600
+check 5; expect "  a short answer ends the wait" stays "below limit"
+check 50; expect "  and 55 minutes after it the machine still runs" stays
+check 5; expect "  and stops a full hour after it" stops
+new
+proc 100 1 1 claude
+agent_conn 100 10.0.0.2:40000 203.0.113.5:443 1000 4000
+check 5
+: > "$IDLE_ROOT/ss"; LAST="59004 58349" agent_conn 100 10.0.0.2:40000 203.0.113.5:443 173000 6800
+check 5; expect "a turn that ended between two checks" stays "agent:pid=100,sent=172000"
+: > "$IDLE_ROOT/ss"; LAST="359004 358349" agent_conn 100 10.0.0.2:40000 203.0.113.5:443 173000 6800
+check 5; expect "  leaves a kept connection that is no open request" stays "below limit"
+check 50; expect "  so the machine stops an hour after the turn (1)" stays
+check 5; expect "  so the machine stops an hour after the turn (2)" stops
+new
+proc 100 1 1 agy
+agent_conn 100 10.0.0.2:40000 203.0.113.5:443 1000 4000
+check 5
+: > "$IDLE_ROOT/ss"; LAST="1000 200000" agent_conn 100 10.0.0.2:40000 203.0.113.5:443 3000 4000
+check 5; expect "a small thing sent last is no open request" stays "below limit"
+: > "$IDLE_ROOT/ss"; LAST="1000 1000" agent_conn 100 10.0.0.2:40000 203.0.113.5:443 50000 4000
+check 5
+: > "$IDLE_ROOT/ss"; LAST="301000 301000" agent_conn 100 10.0.0.2:40000 203.0.113.5:443 50000 4000
+check 5; expect "sent and received in the same moment is no open request" stays "below limit"
 new
 proc 100 1 1 codex
 agent_conn 100 10.0.0.2:40000 203.0.113.5:443 1000 1000

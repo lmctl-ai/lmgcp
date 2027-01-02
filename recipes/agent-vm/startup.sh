@@ -112,12 +112,14 @@ reasons=()
 # sits at its prompt does not. Work is measured, not presence:
 #   cpu      the agent and its children used CPU (a render, a build, a moving display while it waits)
 #   started  a program in the agent's tree began since the last check (a tool call, a one-shot run)
-#   net      the agent sent a request, or an answer streams in, on a connection that is not to this machine
-# A model that thinks in silence moves nothing, so every sign counts for the whole idle limit after it.
+#   net      the agent sent a request, an answer streams in, or a request is still open (waiting: a model that
+#            thinks in silence), on a connection that is not to this machine
+# Where an open request cannot be told (the other side sent something that is no answer, or the request was
+# small), every sign still counts for the whole idle limit after it.
 # Connections that cannot be read while an agent runs count as work.
 check_agents() {
   local dir pid line f hz p top key delta prev_up out rest conn value n
-  local acked received sent got mine busy='' agents=0
+  local acked received sent got open lastsnd lastrcv mine busy='' agents=0
   local -A parent ticks start agent old used top_of oldnet
   hz=$(getconf CLK_TCK 2>/dev/null) || hz=100
   for dir in "$root"/proc/[0-9]*; do
@@ -186,18 +188,26 @@ check_agents() {
           continue
         fi
         [ -n "$mine" ] || continue
-        acked=0 received=0
+        acked=0 received=0 lastsnd=0 lastrcv=0
         [[ $line =~ bytes_acked:([0-9]+) ]] && acked=${BASH_REMATCH[1]}
         [[ $line =~ bytes_received:([0-9]+) ]] && received=${BASH_REMATCH[1]}
-        echo "$conn $acked $received" 2>/dev/null >> "$state/net"
-        read -r sent got <<< "${oldnet[$conn]:-0 0}"
+        [[ $line =~ lastsnd:([0-9]+) ]] && lastsnd=${BASH_REMATCH[1]}
+        [[ $line =~ lastrcv:([0-9]+) ]] && lastrcv=${BASH_REMATCH[1]}
+        read -r sent got open <<< "${oldnet[$conn]:-0 0 0}"
+        [[ $open == 1 ]] || open=0
         sent=$((acked - sent)) got=$((received - got))
         # Smaller numbers than before: another connection got the same addresses and ports.
-        ((sent >= 0 && got >= 0)) || sent=$acked got=$received
+        ((sent >= 0 && got >= 0)) || sent=$acked got=$received open=0
+        # A request is open from the check that saw it go out for as long as nothing has come back after the
+        # last thing sent (the times are milliseconds ago). After an answer the last data is one received.
+        ((lastsnd < lastrcv && (open || sent >= agent_net))) && open=1 || open=0
+        echo "$conn $acked $received $open" 2>/dev/null >> "$state/net"
         if [ -z "$busy" ] && ((sent >= agent_net)); then
           busy="agent:pid=$mine,sent=$sent"
         elif [ -z "$busy" ] && ((got >= agent_net || (got >= 1024 && got >= 4 * sent))); then
           busy="agent:pid=$mine,received=$got"
+        elif [ -z "$busy" ] && ((open)); then
+          busy="agent:pid=$mine,waiting"
         fi
       done <<< "$out"
     elif [ -z "$busy" ]; then
