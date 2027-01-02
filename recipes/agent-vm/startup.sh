@@ -55,6 +55,20 @@ warn_terminals() {
       timeout 1 dd of="$tty" conv=notrunc oflag=nonblock status=none 2>/dev/null || true
   done
 }
+# An agent is a process whose program or script has one of these names, together with its children.
+is_agent() { # pid
+  local args a i
+  mapfile -d '' -t args 2>/dev/null < "$root/proc/$1/cmdline" || return 1
+  for i in 0 1 2; do
+    a=${args[i]:-}
+    case ${a##*/} in
+      claude | claude.exe | codex | codex.js | agy | miniplayer | miniplayer.js) return 0 ;;
+      lmctl) [[ " ${args[*]:i+1} " == *" worker "* ]] && return 0 ;;
+    esac
+    [[ $a == *lmctl*-worker.?js || $a == *lmctl*-worker.js ]] && return 0
+  done
+  return 1
+}
 TERMINALS
 
 cat > "$root/usr/local/sbin/idle-stop" <<'CHECK'
@@ -91,21 +105,6 @@ prev=$(cat "$state/checked" 2>/dev/null)
 [[ $prev =~ ^[0-9]+$ ]] && ((prev <= now)) || prev=$((now > up ? now - up : 0))
 
 reasons=()
-
-# An agent is a process whose program or script has one of these names, together with its children.
-is_agent() { # pid
-  local args a i
-  mapfile -d '' -t args 2>/dev/null < "$root/proc/$1/cmdline" || return 1
-  for i in 0 1 2; do
-    a=${args[i]:-}
-    case ${a##*/} in
-      claude | claude.exe | codex | codex.js | agy | miniplayer | miniplayer.js) return 0 ;;
-      lmctl) [[ " ${args[*]:i+1} " == *" worker "* ]] && return 0 ;;
-    esac
-    [[ $a == *lmctl*-worker.?js || $a == *lmctl*-worker.js ]] && return 0
-  done
-  return 1
-}
 
 # An agent that works keeps the machine up: its turn runs, or a program it started still works. An agent that
 # sits at its prompt does not. Work is measured, not presence:
@@ -319,7 +318,8 @@ CHECK
 
 cat > "$root/usr/local/sbin/idle-stop-guard" <<'GUARD'
 #!/bin/bash
-# Runs the check. If the check keeps failing for IDLE_MINUTES, the machine still powers off.
+# Runs the check. If the check keeps failing for IDLE_MINUTES, the machine still powers off,
+# but not while an agent program runs: nobody can say then whether it works.
 set -u
 root=${IDLE_ROOT:-}
 failures=$root/run/idle-stop.failures
@@ -343,8 +343,20 @@ if ((count == limit - 1 && 10#$awake <= $(date +%s))) && [ -r "$root/usr/local/s
   warn_terminals 'Shutdown in 5 minutes: the idle check is unavailable. Save your work now.'
 fi
 if ((count >= limit && 10#$awake <= $(date +%s))); then
-  echo "idle-stop: poweroff: the check failed $count times"
-  ${POWEROFF:-systemctl poweroff}
+  # Without a check nobody knows whether an agent works: while one runs, or this cannot be seen, stay.
+  agent=unknown
+  if source "$root/usr/local/sbin/idle-stop-terminals" 2>/dev/null && [ -d "$root/proc" ]; then
+    agent=''
+    for dir in "$root"/proc/[0-9]*; do
+      if is_agent "${dir##*/}"; then agent=${dir##*/}; break; fi
+    done
+  fi
+  if [ -n "$agent" ]; then
+    echo "idle-stop: stay: the check failed $count times, agent $agent"
+  else
+    echo "idle-stop: poweroff: the check failed $count times"
+    ${POWEROFF:-systemctl poweroff}
+  fi
 else
   echo "idle-stop: stay: the check failed, $count of $limit"
 fi

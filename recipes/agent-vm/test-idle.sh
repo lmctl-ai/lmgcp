@@ -288,8 +288,16 @@ if ! grep -q 'Shutdown in 5 minutes: the idle check is unavailable' "$IDLE_ROOT/
   echo 'FAIL missing warning before the idle-check fail-safe stop'
   failed=1
 fi
+proc 4242 1 0 node /opt/tools/bin/claude
 guard
-expect "12 failed checks stop" stops "failed 12 times"
+expect "a failed check does not stop while an agent runs" stays "failed 12 times, agent 4242"
+rm -rf "$IDLE_ROOT/proc/4242"
+mv "$IDLE_ROOT/usr/local/sbin/idle-stop-terminals" "$IDLE_ROOT/usr/local/sbin/idle-stop-terminals.away"
+guard
+expect "a failed check does not stop when agents cannot be looked for" stays "agent unknown"
+mv "$IDLE_ROOT/usr/local/sbin/idle-stop-terminals.away" "$IDLE_ROOT/usr/local/sbin/idle-stop-terminals"
+guard
+expect "failed checks stop when no agent runs" stops "failed 14 times"
 
 # An agent that works keeps the machine up; one that sits at its prompt does not.
 agent_conn() { # pid local peer bytes-sent bytes-received: one connection of that process
